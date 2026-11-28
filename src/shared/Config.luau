@@ -2794,7 +2794,7 @@ Config.DungeonLayout = {
 	-- frost, Smelter: molten channel under grating, Nexus: server racks
 	-- and data pillars).
 	Biomes = {
-		{ Name = "Сборочный цех", Theme = "Assembly", FloorVariant = "GateAssemblyFloor", Landmark = "Landmark_Assembly", WallMaterial = Enum.Material.Concrete, FloorMaterial = Enum.Material.DiamondPlate, PanelMaterial = Enum.Material.Metal, Decor = "Assembly",
+		{ Name = "Сборочный цех", Theme = "Assembly", FloorVariant = nil, Landmark = "Landmark_Assembly", WallMaterial = Enum.Material.Concrete, FloorMaterial = Enum.Material.DiamondPlate, PanelMaterial = Enum.Material.Metal, Decor = "Assembly",
 			StoneA = Color3.fromRGB(128, 130, 138), StoneB = Color3.fromRGB(108, 110, 118), Floor = Color3.fromRGB(62, 64, 70), FloorB = Color3.fromRGB(52, 54, 60),
 			Metal = Color3.fromRGB(70, 74, 84), Accent = Color3.fromRGB(255, 190, 60), Light = Color3.fromRGB(255, 222, 180), Glow = Color3.fromRGB(255, 170, 50),
 			Atmosphere = { Color = Color3.fromRGB(140, 130, 115), Decay = Color3.fromRGB(80, 70, 60) },

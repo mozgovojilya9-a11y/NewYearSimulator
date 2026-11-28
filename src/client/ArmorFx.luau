@@ -122,6 +122,21 @@ RunService.RenderStepped:Connect(function()
 		local anchor = s.anchor
 		if anchor and anchor.Parent then
 			local base = anchor.CFrame
+			-- a teleport (gate, hub): no long trail streaks across the map
+			local jumped = s.last and (base.Position - s.last).Magnitude > 12
+			s.last = base.Position
+			if jumped then
+				for _, mote in ipairs(s.motes) do
+					local trail = mote:FindFirstChildOfClass("Trail")
+					if trail then
+						trail.Enabled = false
+						task.delay(0.1, function()
+							trail:Clear()
+							trail.Enabled = true
+						end)
+					end
+				end
+			end
 			for i, mote in ipairs(s.motes) do
 				local a = t * 2.2 + i * math.pi * 2 / 3
 				mote.CFrame = base * CFrame.new(math.cos(a) * 1.9, math.sin(t * 1.7 + i) * 0.9, math.sin(a) * 1.4)
