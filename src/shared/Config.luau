@@ -1247,7 +1247,7 @@ Config.Combat = {
 	Pulse = { Range = 12, Combo = { 1, 1.1, 1.3 }, ComboWindow = 1.4, ThirdRadius = 11 }, -- 3rd hit: everyone around
 	Gunner = { Range = 70, VolleyEvery = 3, VolleyTargets = 3, VolleyMult = 0.8, ChargeSeconds = 0.9, ChargeMult = 3 },
 	Block = { Reduction = 0.7, WalkSpeed = 8, Key = Enum.KeyCode.F },
-	Dash = { Distance = 16, Cooldown = 4, Seconds = 0.22, PulseMult = 1.4, Width = 6, IFrames = 0.35 }, -- invulnerable for IFrames seconds
+	Dash = { Distance = 16, Cooldown = 4, Seconds = 0.22, PulseMult = 1.4, Width = 6, IFrames = 0.35, Gap = 1.5 }, -- Gap: stops this far before a wall -- invulnerable for IFrames seconds
 	AutoAim = 26, -- abilities without a target hit the nearest enemy within this range
 	MaxStun = 4, -- seconds
 	SlowFactor = 0.45, -- slowed mobs move at this share of their speed

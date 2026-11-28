@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
@@ -157,15 +158,69 @@ Hud.OnAttack = function()
 end
 
 -- The server answers a dash with the distance: move our own character
--- (we own its physics) quickly along the direction.
+-- (we own its physics) quickly along the direction. 28.11 owner: the dash
+-- slammed into walls and the character fell over. Now:
+--   * a box cast first: the dash ends DashGap studs before the first wall;
+--   * every frame a short look ahead - an obstacle stops it at once;
+--   * falling-down / ragdoll states are off during the dash;
+--   * at the end the speed drops to a normal run (no slide, no fling).
+local function dashIgnore(character)
+	local list = { character }
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	for _, name in ipairs({ "AbilityFx", "SlashFx", "LootDrops", "LevelUpFx", "QuestGuide" }) do
+		local f = Workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
+	end
+	-- mobs never block a dash (Импульс dashes through them)
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if d:IsA("Model") and d:GetAttribute("Room") ~= nil and d:FindFirstChildOfClass("Humanoid") then
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
+local dashing = false
 abilityRemote.OnClientEvent:Connect(function(kind, direction, distance, seconds)
-	if kind ~= "Dash" then
+	if kind ~= "Dash" or dashing then
 		return
 	end
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or typeof(direction) ~= "Vector3" then
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or typeof(direction) ~= "Vector3" then
 		return
 	end
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 0.01 then
+		return
+	end
+	flat = flat.Unit
+	local D = CB.Dash
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = dashIgnore(character)
+	params.RespectCanCollide = true
+	-- the box of the body, a little above the feet (steps don't stop it)
+	local box = Vector3.new(1.8, 3.2, 1)
+	local start = CFrame.lookAt(root.Position + Vector3.new(0, 0.4, 0), root.Position + Vector3.new(0, 0.4, 0) + flat)
+	local hit = Workspace:Blockcast(start, box, flat * distance, params)
+	local allowed = if hit then math.max(0, hit.Distance - (D.Gap or 1.5)) else distance
+	if allowed < 1.5 then
+		Style.PlaySound("Swing", 1.4, 0.25)
+		return
+	end
+	local speed = distance / seconds
+	local duration = allowed / speed
+	dashing = true
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = root
 	local velocity = Instance.new("LinearVelocity")
@@ -174,13 +229,44 @@ abilityRemote.OnClientEvent:Connect(function(kind, direction, distance, seconds)
 	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
 	velocity.PrimaryTangentAxis = Vector3.new(1, 0, 0)
 	velocity.SecondaryTangentAxis = Vector3.new(0, 0, 1)
-	velocity.PlaneVelocity = Vector2.new(direction.X, direction.Z) * (distance / seconds)
-	velocity.MaxForce = math.huge
+	velocity.PlaneVelocity = Vector2.new(flat.X, flat.Z) * speed
+	velocity.MaxForce = 1e6
 	velocity.Parent = root
 	Style.PlaySound("Swing", 1.4, 0.4)
-	task.delay(seconds, function()
+	local began = os.clock()
+	local connection
+	local function finish()
+		if not dashing then
+			return
+		end
+		dashing = false
+		if connection then
+			connection:Disconnect()
+		end
 		velocity:Destroy()
 		attachment:Destroy()
+		if root.Parent then
+			local v = root.AssemblyLinearVelocity
+			local run = flat * math.min(humanoid.WalkSpeed, 16)
+			root.AssemblyLinearVelocity = Vector3.new(run.X, math.min(v.Y, 0), run.Z)
+		end
+		task.delay(0.25, function()
+			if humanoid.Parent then
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+				humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			end
+		end)
+	end
+	connection = RunService.Heartbeat:Connect(function()
+		if not root.Parent or os.clock() - began >= duration then
+			finish()
+			return
+		end
+		-- something came into the way (a door, a moving part): stop now
+		local ahead = Workspace:Blockcast(CFrame.lookAt(root.Position + Vector3.new(0, 0.4, 0), root.Position + Vector3.new(0, 0.4, 0) + flat), box, flat * 2.2, params)
+		if ahead then
+			finish()
+		end
 	end)
 end)
 
