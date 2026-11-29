@@ -791,7 +791,7 @@ Config.Enemies = {
 	-- Shoot = the ranged mobs' attack (else Attack). WindUp = seconds from
 	-- the start of the clip to its Hit pose (it then holds there).
 	Clips = {
-		Idle = { Id = "rbxassetid://122948269421381", Loop = true },
+		Idle = { Id = "rbxassetid://507766388", Loop = true }, -- 30.11: the standard Roblox idle (the generated stance looked silly)
 		Walk = { Id = "rbxassetid://71489987240856", Loop = true, Speed = 1, Pace = 10 },
 		-- 24.11: a real punch - the fist goes back, a step and a straight hit
 		-- (the old clip barely moved the arms, the owner saw no attack)
@@ -2121,19 +2121,19 @@ Config.Animations = {
 		SwordSlash1 = { Id = "rbxassetid://136210508179524", From = 0.38, To = 1.23, Hit = 0.83, Seconds = 0.42 },
 		SwordSlash2 = { Id = "rbxassetid://93604454715885", From = 1.28, To = 2.13, Hit = 1.73, Seconds = 0.42 },
 		SwordSmash = { Id = "rbxassetid://87950893403080", From = 0.5, To = 1.5, Hit = 1.03, Seconds = 0.55 },
-		SwordIdle = { Id = "rbxassetid://125664549981285", Loop = true },
+		SwordIdle = { Id = "rbxassetid://507766388", Loop = true },
 		SwordHeavy = { Id = "rbxassetid://107123547953664", From = 0.55, To = 1.6, Hit = 1.1, Seconds = 0.55 },
 		SwordWave = { Id = "rbxassetid://122640080183190", From = 1.3, To = 2.3, Hit = 1.8, Seconds = 0.55 },
 		SwordSpin = { Id = "rbxassetid://78714300612876", From = 1.0, To = 2.45, Hit = 1.77, Seconds = 0.65 },
 		SpearThrust = { Id = "rbxassetid://76759074633869", From = 0.75, To = 1.6, Hit = 1.2, Seconds = 0.42 },
 		SpearSweep = { Id = "rbxassetid://121352172884864", From = 1.0, To = 1.87, Hit = 1.47, Seconds = 0.42 },
 		SpearSpin = { Id = "rbxassetid://104179323207140", From = 1.2, To = 2.9, Hit = 2.53, Seconds = 0.6 },
-		SpearIdle = { Id = "rbxassetid://80574096637117", Loop = true },
+		SpearIdle = { Id = "rbxassetid://507766388", Loop = true },
 		SpearLunge = { Id = "rbxassetid://73055006392143", From = 0.03, To = 1.0, Hit = 0.4, Seconds = 0.5 },
 		GunShot = { Id = "rbxassetid://84649004068561", From = 1.15, To = 1.9, Hit = 1.47, Seconds = 0.38 },
 		GunDouble = { Id = "rbxassetid://127333728223574", From = 0, To = 0.7, Hit = 0.27, Seconds = 0.38 },
 		GunCharged = { Id = "rbxassetid://88934243533431", From = 0.2, To = 1.6, Hit = 0.6, Seconds = 0.6 },
-		GunIdle = { Id = "rbxassetid://94483026609745", Loop = true },
+		GunIdle = { Id = "rbxassetid://507766388", Loop = true },
 		GunVolley = { Id = "rbxassetid://129533674789949", From = 0.5, To = 2.2, Hit = 1.07, Seconds = 0.7 },
 		Throw = { Id = "rbxassetid://118240859467871", From = 1.4, To = 2.7, Hit = 2.23, Seconds = 0.6 },
 		Place = { Id = "rbxassetid://126675350485473", From = 0.3, To = 1.8, Hit = 1.3, Seconds = 0.7 },
