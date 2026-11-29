@@ -283,15 +283,26 @@ local function navButton(parent, def, order)
 	button.ZIndex = 6
 	button.Parent = parent
 	local shape = Style.Chamfer(button, { Fill = C.PanelDark, Transparency = U.PanelTransparency, Border = C.Line, Cut = 6, Thickness = 1.5 })
-	local icon = Icons.Make(button, def.Icon, 20, C.Text, 7)
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, 10, 0.5, 0)
-	Style.Label(button, def.Label, 14, C.Text, { Font = Style.FontTitle, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -78, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
-	local key = Style.Label(button, if def.Key then "[" .. def.Key.Name .. "]" else "", 11, C.GoldDim, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 36, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 7 })
-	key.Visible = not Style.IsTouch()
+	local key, icon
+	if NAV.IconOnly then
+		-- a square with the icon in the middle and the key small in the corner
+		icon = Icons.Make(button, def.Icon, 22, C.Text, 7)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		key = Style.Label(button, if def.Key then def.Key.Name else "", 10, C.GoldDim, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(16, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 7 })
+		key.Visible = not Style.IsTouch()
+		button:SetAttribute("Tip", def.Label)
+	else
+		icon = Icons.Make(button, def.Icon, 20, C.Text, 7)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 10, 0.5, 0)
+		Style.Label(button, def.Label, 14, C.Text, { Font = Style.FontTitle, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -78, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7 })
+		key = Style.Label(button, if def.Key then "[" .. def.Key.Name .. "]" else "", 11, C.GoldDim, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 36, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 7 })
+		key.Visible = not Style.IsTouch()
+	end
 	local badge = Instance.new("Frame")
 	badge.AnchorPoint = Vector2.new(0.5, 0.5)
-	badge.Position = UDim2.fromOffset(28, 8)
+	badge.Position = UDim2.fromOffset(if NAV.IconOnly then NAV.Width - 4 else 28, if NAV.IconOnly then 4 else 8)
 	badge.Size = UDim2.fromOffset(16, 16)
 	badge.BackgroundColor3 = C.Red
 	badge.BorderSizePixel = 0
@@ -311,11 +322,24 @@ local function navButton(parent, def, order)
 		badge.Visible = n > 0
 		badgeText.Text = if n > 9 then "9+" else tostring(n)
 	end
+	-- icon-only: the name shows next to the button while the mouse is on it
+	local tip
+	if NAV.IconOnly then
+		tip = Style.Plate(button, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 8, 0.5, 0), Size = UDim2.fromOffset(120, 28), ZIndex = 20 })
+		tip.Visible = false
+		Style.Label(tip, def.Label, 13, C.Text, { Font = Style.FontTitle, Size = UDim2.fromScale(1, 1), ZIndex = 21 })
+	end
 	button.MouseEnter:Connect(function()
 		shape.SetBorder(C.GoldDim)
+		if tip then
+			tip.Visible = true
+		end
 	end)
 	button.MouseLeave:Connect(function()
 		shape.SetBorder(if active then C.Gold else C.Line)
+		if tip then
+			tip.Visible = false
+		end
 	end)
 	return button, api
 end
@@ -474,7 +498,7 @@ local function refreshTracker()
 			return (a.Done and 1 or 0) < (b.Done and 1 or 0)
 		end)
 		for _, d in ipairs(sorted) do
-			if #entries < 3 then
+			if #entries < (U.TrackerRows or 3) then
 				table.insert(entries, { Title = T.Daily or "Ежедневное", Text = ("%s (%d/%d)"):format(d.Text, d.Progress or 0, d.Target or 1), Done = d.Done == true })
 			end
 		end
@@ -500,6 +524,8 @@ local function refreshTracker()
 		shown = 1
 	end
 	tracker.Size = UDim2.fromOffset(TW, 36 + shown * TROW + (if shown > 0 then 4 else 0))
+	-- in a gate the run panel is the goal: no quest list on screen
+	tracker.Visible = player:GetAttribute("Zone") ~= "Dungeon"
 	foldIcon.Rotation = if folded then 180 else 0
 end
 foldButton.Activated:Connect(function()
@@ -508,6 +534,7 @@ foldButton.Activated:Connect(function()
 end)
 player:GetAttributeChangedSignal("Tracker"):Connect(refreshTracker)
 player:GetAttributeChangedSignal("DailyTracker"):Connect(refreshTracker)
+player:GetAttributeChangedSignal("Zone"):Connect(refreshTracker)
 refreshTracker()
 
 ---------------------------------------------------------------------

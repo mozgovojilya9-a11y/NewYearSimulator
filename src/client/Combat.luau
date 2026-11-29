@@ -432,11 +432,6 @@ local function topOf(model)
 	return model:GetPivot().Position + Vector3.new(0, model:GetExtentsSize().Y / 2, 0)
 end
 
-local function headPosition(): Vector3?
-	local head = player.Character and player.Character:FindFirstChild("Head")
-	return head and head.Position + Vector3.new(0, 2.5, 0)
-end
-
 clickHit.OnClientEvent:Connect(function(kind, ...)
 	if kind == "Hit" then
 		local model, damage, isCrit, isBlocked, flag = ...
@@ -447,10 +442,8 @@ clickHit.OnClientEvent:Connect(function(kind, ...)
 		local heavy = flag == "Heavy" or execute
 		local size = if execute then 50 elseif isCrit then 44 elseif heavy then 36 else 30
 		local color = if isBlocked then Style.Colors.Muted elseif execute then Style.Colors.Red elseif isCrit then Style.Colors.Gold else Style.Colors.Text
-		Popups.World(topOf(model), (if isCrit then "КРИТ! " else "") .. Format.Number(damage), color, size, isCrit or execute)
-		if execute then
-			Popups.World(topOf(model) + Vector3.new(0, 2.2, 0), CB.Execute.Text, Style.Colors.Gold, 30, true)
-		end
+		-- just the number: a crit is bigger and gold, no extra words
+		Popups.World(topOf(model), Format.Number(damage), color, size, isCrit or execute)
 		flash(model, isCrit or execute)
 		local at = model:GetPivot().Position
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -495,11 +488,8 @@ clickHit.OnClientEvent:Connect(function(kind, ...)
 	elseif kind == "StreakEnd" then
 		GateHud.StreakEnd(...)
 	elseif kind == "Credits" then
-		local amount, position = ...
-		local at = if typeof(position) == "Vector3" then position + Vector3.new(0, 3, 0) else headPosition()
-		if at then
-			Popups.World(at, "+" .. Format.Number(amount) .. " кр.", Style.Colors.Gold, 26, false)
-		end
+		-- no "+N кр." over every kill (less text): the wallet counts up
+		local _ = ...
 	elseif kind == "Kill" then
 		local position, isBoss = ...
 		hitParticles(position, if isBoss then Style.Colors.Gold else Style.Colors.Magenta, if isBoss then 60 else 20)

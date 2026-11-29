@@ -398,9 +398,9 @@ Config.Gates = {
 	-- Level / GearScore = what is recommended. ParSeconds = time of an S.
 	-- Ready = false: a placeholder (shown as "Скоро"), add data to open it.
 	Locations = {
-		{ Id = "E_Assembly", Rank = "E", Biome = "Assembly", Name = "Заброшенный завод", Text = "Конвейеры встали, роботы-сборщики вышли из-под контроля.",
+		{ Id = "E_Assembly", Rank = "E", Biome = "Assembly", Name = "Заброшенный завод", Text = "В пустых цехах поселились нежить и орки.",
 			Tier = 1, TierStep = 1, Sections = { 5, 6, 4 }, Elites = { 0 }, BossTier = 2, Level = 1, GearScore = 10, ParSeconds = 200, Seed = 11,
-			Mobs = { "SpiderBot", "Assembler", "HoverDrone", "AsmGunner", "AsmShield" }, Boss = "ForemanMech", Icon = "gear" },
+			Mobs = { "SpiderBot", "Assembler", "AsmGunner", "AsmShield" }, Boss = "ForemanMech", Icon = "gear" },
 		{ Id = "E_Cryo", Rank = "E", Biome = "Cryo", Name = "Криолаборатория", Text = "Ледяные камеры треснули. Внутри — то, что держали в холоде.",
 			Tier = 4, TierStep = 1, Sections = { 5, 6, 5 }, Level = 10, GearScore = 40, ParSeconds = 210, Seed = 23,
 			Mobs = { "FrostSpider", "CryoAndroid", "WallTurret", "HoverDrone", "CryoMedic", "CryoBomber" }, Boss = "CryoOverseer", Icon = "vortex" },
@@ -631,11 +631,11 @@ Config.Mobs = {
 	-- their non-humanoid mesh models (Asset, rigged with a Core joint).
 	Defs = {
 		-- 1. Сборочный цех
-		SpiderBot = { Name = "Паукобот", Speed = 11, Role = "Swarm", Asset = "Mob_SpiderBot", Height = 2.8, Builder = "IceSpider" },
-		Assembler = { Name = "Робот-сборщик", Speed = 9, Role = "Melee", Rig = "Rig_Assembler", Asset = "Mob_Android", Height = 5.6, Tint = Color3.fromRGB(255, 190, 70), TintAmount = 0.25, Glow = Color3.fromRGB(255, 190, 70), Builder = "ZombieMiner" },
-		AsmGunner = { Name = "Монтажник-стрелок", Speed = 8, Role = "Ranged", Rig = "Rig_Assembler", Weapon = "Weapon_Blaster_2", Asset = "Mob_Sniper", Height = 5.6, Glow = Color3.fromRGB(255, 190, 70), Builder = "SkeletonArcher" },
-		AsmShield = { Name = "Щитовой погрузчик", Speed = 7, Role = "Shield", Rig = "Rig_Heavy", Asset = "Mob_ShieldBearer", Height = 6, Glow = Color3.fromRGB(255, 190, 70), Builder = "ZombieMiner" },
-		ForemanMech = { Name = "Мех-бригадир", Boss = true, Asset = "Boss_Mech", AltAsset = "Mob_Mech", Height = 6.2, Tint = Color3.fromRGB(255, 170, 60), TintAmount = 0.25, Glow = Color3.fromRGB(255, 190, 70), Builder = "SlimeKing", Title = "Хозяин конвейера" },
+		SpiderBot = { Name = "Костяной бегун", Speed = 11, Role = "Swarm", Rig = "Rig_Skeleton", Helmet = false, Asset = "Mob_SpiderBot", Height = 4.4, Glow = Color3.fromRGB(46, 230, 255), Builder = "IceSpider" },
+		Assembler = { Name = "Скелет-воин", Speed = 9, Role = "Melee", Rig = "Rig_Skeleton", Helmet = false, Weapon = "Weapon_Sword_C", Asset = "Mob_Android", Height = 5.8, Glow = Color3.fromRGB(46, 230, 255), Builder = "ZombieMiner" },
+		AsmGunner = { Name = "Скелет-маг", Speed = 8, Role = "Ranged", Rig = "Rig_Lich", Helmet = false, Asset = "Mob_Sniper", Height = 5.8, Glow = Color3.fromRGB(176, 104, 255), Builder = "SkeletonArcher" },
+		AsmShield = { Name = "Орк-громила", Speed = 7, Role = "Shield", Rig = "Rig_Orc", Helmet = false, ClipSet = "Rig_Heavy", Asset = "Mob_ShieldBearer", Height = 6.6, Glow = Color3.fromRGB(255, 150, 60), Builder = "ZombieMiner" },
+		ForemanMech = { Name = "Вождь орков", Boss = true, Rig = "Rig_Orc", Helmet = false, ClipSet = "Rig_Heavy", Asset = "Boss_Mech", AltAsset = "Mob_Mech", Height = 6.6, Tint = Color3.fromRGB(255, 120, 80), TintAmount = 0.3, Glow = Color3.fromRGB(255, 150, 60), Builder = "SlimeKing", Title = "Хозяин завода" },
 		-- 2. Криолаборатория
 		FrostSpider = { Name = "Ледяной паукобот", Speed = 10.5, Role = "Swarm", Asset = "Mob_SpiderBot", Height = 3, Tint = Color3.fromRGB(160, 215, 255), TintAmount = 0.5, Glow = Color3.fromRGB(120, 230, 255), Builder = "IceSpider" },
 		CryoAndroid = { Name = "Крио-андроид", Speed = 8, Role = "Melee", Rig = "Rig_Assembler", Asset = "Mob_Android", Height = 6, Tint = Color3.fromRGB(170, 220, 255), TintAmount = 0.4, Glow = Color3.fromRGB(46, 230, 255), Builder = "Yeti" },
@@ -882,6 +882,7 @@ Config.Enemies = {
 	-- knocked back (studs/s; elites and bosses harder). Within Surround.From
 	-- studs melee mobs spread around the player instead of queueing.
 	-- Ranged mobs side-step Strafe.Distance every Strafe.Every seconds.
+	TurnResponsiveness = 18, -- how fast a standing mob turns to its target (AlignOrientation)
 	Lunge = { Distance = 0, Seconds = 0.12, Knock = 30, KnockElite = 48 }, -- Distance 0: no lunge (it looked like a teleport)
 	Recover = 0.5, -- after a strike the mob stands still this long
 	Surround = { From = 14 },
@@ -926,6 +927,7 @@ Config.Streak = {
 --   NoDeath  nobody dies
 --   Streak   reach an Охотничий азарт streak of Goal[rank]
 Config.Contracts = {
+	ShowSeconds = 5, -- the contract line shows this long at the start and when done / failed
 	Reward = { Crystals = 3, Items = 1 },
 	List = {
 		{ Id = "Elites", Text = "Убей элит: %d / %d", Goal = { E = 1, D = 2, C = 4, B = 5, A = 6, S = 7 } },
@@ -1136,8 +1138,8 @@ Config.Codes = {
 -- Target to reach; the reward (Кристаллы and maybe a Title) is given at
 -- once with a System notice. The title can be worn (Status window).
 Config.Achievements = {
-	{ Id = "kill100", Kind = "Kills", Target = 100, Name = "Первая сотня", Text = "Убей 100 роботов", Crystals = 10 },
-	{ Id = "kill1000", Kind = "Kills", Target = 1000, Name = "Гроза машин", Text = "Убей 1000 роботов", Crystals = 30, Title = "Гроза машин" },
+	{ Id = "kill100", Kind = "Kills", Target = 100, Name = "Первая сотня", Text = "Убей 100 врагов", Crystals = 10 },
+	{ Id = "kill1000", Kind = "Kills", Target = 1000, Name = "Гроза машин", Text = "Убей 1000 врагов", Crystals = 30, Title = "Гроза машин" },
 	{ Id = "boss1", Kind = "Bosses", Target = 1, Name = "Первый босс", Text = "Победи босса", Crystals = 10 },
 	{ Id = "boss25", Kind = "Bosses", Target = 25, Name = "Охотник на боссов", Text = "Победи 25 боссов", Crystals = 30, Title = "Охотник на боссов" },
 	{ Id = "runs10", Kind = "Runs", Target = 10, Name = "Ходок", Text = "Войди во Врата 10 раз", Crystals = 10 },
@@ -2911,8 +2913,9 @@ Config.Ui = {
 	},
 	BarButton = 44,
 	-- the vertical panel under the profile (sheet 02): rows icon + name + [key]
-	Nav = { Width = 170, Height = 34, Gap = 6 },
+	Nav = { Width = 44, Height = 44, Gap = 6, IconOnly = true }, -- icons only, the key in the corner (less text)
 	TrackerTop = 62, -- the quest tracker on the right, under the wallet
+	TrackerRows = 1, -- only the main quest on screen; daily ones are in the Задания window
 	HealthColor = Color3.fromRGB(74, 206, 96), -- the HP bar (sheet 02)
 	-- bottom right: the attack button and the skills on an arc around it
 	-- (offsets of the slot centres from the attack button's centre)

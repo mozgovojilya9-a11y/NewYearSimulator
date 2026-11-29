@@ -40,20 +40,20 @@ local panel, shape = Style.Panel(Style.Gui, {
 	Name = "WavePanel",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, TOP),
-	Size = UDim2.fromOffset(380, 78),
+	Size = UDim2.fromOffset(240, 50),
 	Fill = C.PanelDark,
 	Border = C.GoldDim,
 	Cut = 10,
 	ZIndex = 6,
 	Visible = false,
 })
-local zoneLine = Style.Label(panel, "", 12, C.Muted, { Position = UDim2.fromOffset(0, 7), Size = UDim2.new(1, 0, 0, 14), ZIndex = 7 })
-local waveLine = Style.Label(panel, "", 23, C.Text, { Font = Style.FontTitle, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 28), ZIndex = 7 })
-local countLine = Style.Label(panel, "", 13, C.Muted, { Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 16), ZIndex = 7, Visible = false })
+local zoneLine = Style.Label(panel, "", 12, C.Muted, { Position = UDim2.fromOffset(0, 7), Size = UDim2.new(1, 0, 0, 14), ZIndex = 7, Visible = false }) -- less text: no location name
+local waveLine = Style.Label(panel, "", 21, C.Text, { Font = Style.FontTitle, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 26), ZIndex = 7 })
+local countLine = Style.Label(panel, "", 13, C.Muted, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 16), ZIndex = 7, Visible = false })
 local barBack = Instance.new("Frame")
 barBack.AnchorPoint = Vector2.new(0.5, 0)
-barBack.Position = UDim2.new(0.5, 0, 0, 56)
-barBack.Size = UDim2.new(1, -60, 0, 6)
+barBack.Position = UDim2.new(0.5, 0, 0, 36)
+barBack.Size = UDim2.new(1, -40, 0, 6)
 barBack.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
 barBack.BorderSizePixel = 0
 barBack.ZIndex = 7
@@ -72,7 +72,7 @@ local CTR = Config.Contracts
 local contractPanel, contractShape = Style.Panel(Style.Gui, {
 	Name = "ContractPanel",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, TOP + 84),
+	Position = UDim2.new(0.5, 0, 0, TOP + 56),
 	Size = UDim2.fromOffset(380, 30),
 	Fill = C.PanelDark,
 	Border = CTR.Colors.Active,
@@ -82,6 +82,7 @@ local contractPanel, contractShape = Style.Panel(Style.Gui, {
 })
 local contractLine = Style.Label(contractPanel, "", 14, C.Text, { Size = UDim2.fromScale(1, 1), ZIndex = 7, RichText = true })
 local contractDeadline = nil -- os.clock() when a Time contract runs out
+local contractKey, contractUntil = nil, 0
 
 local state = nil
 local lastWave = nil
@@ -103,6 +104,8 @@ local function render()
 		waveLine.TextColor3 = C.Gold
 		barBack.Visible = false
 	elseif s.Zone > s.Zones then
+		-- the boss bar (name + HP) is the goal now: no second "АРЕНА БОССА" plate
+		panel.Visible = s.Phase == "Enter"
 		waveLine.Text = WT.Boss
 		waveLine.TextColor3 = Config.DungeonLayout.BossBarrierColor
 		barBack.Visible = false
@@ -111,12 +114,18 @@ local function render()
 	else
 		local total = math.max(1, s.Total or 1)
 		local alive = s.Alive or 0
-		waveLine.Text = WT.Section:format(s.Zone, s.Zones) .. "  ·  " .. Style.Upper(WT.Enemies:format(alive, total))
+		waveLine.Text = WT.Section:format(s.Zone, s.Zones) -- the bar shows the enemies left
 		waveLine.TextColor3 = if alive == 0 then C.Green else C.Text
 		Style.Tween(barFill, 0.2, { Size = UDim2.fromScale(1 - alive / total, 1) })
 	end
 	local k = s.Contract
-	contractPanel.Visible = k ~= nil and s.Phase ~= "Done" or (k ~= nil and k.Done)
+	-- the contract shows for a few seconds at the start and when it is
+	-- done or failed (Config.Contracts.ShowSeconds), not all the time
+	if k and contractKey ~= (k.Text .. tostring(k.Done) .. tostring(k.Failed)) then
+		contractKey = k.Text .. tostring(k.Done) .. tostring(k.Failed)
+		contractUntil = os.clock() + (CTR.ShowSeconds or 5)
+	end
+	contractPanel.Visible = k ~= nil and os.clock() < contractUntil
 	if k then
 		local color = if k.Done then CTR.Colors.Done elseif k.Failed then CTR.Colors.Failed else CTR.Colors.Active
 		contractShape.SetBorder(color)
@@ -142,6 +151,9 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(0.5)
+		if contractPanel.Visible and os.clock() >= contractUntil then
+			contractPanel.Visible = false
+		end
 		if contractDeadline and contractPanel.Visible and state and state.Contract then
 			local left = math.max(0, math.ceil(contractDeadline - os.clock()))
 			contractLine.Text = CTR.Texts.Title .. "  ·  " .. state.Contract.Text .. ("  (%d:%02d)"):format(left // 60, left % 60)
@@ -264,7 +276,7 @@ local streakPanel = Style.Panel(Style.Gui, {
 	Visible = false,
 })
 local streakTitle = Style.Label(streakPanel, "", 26, ST.Color, { Font = Style.FontTitle, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 30), ZIndex = 7 })
-local streakBonus = Style.Label(streakPanel, "", 13, C.Text, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), ZIndex = 7 })
+local streakBonus = Style.Label(streakPanel, "", 13, C.Text, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), ZIndex = 7, Visible = false }) -- less text: the counter is enough
 local streakBack = Instance.new("Frame")
 streakBack.AnchorPoint = Vector2.new(0.5, 0)
 streakBack.Position = UDim2.new(0.5, 0, 0, 58)

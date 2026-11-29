@@ -291,6 +291,9 @@ end
 
 -- Energy plate in front of a shield bearer (blocks hits from the front).
 local function addShield(model)
+	if model:GetAttribute("Rigged") then
+		return -- real monster models read as tough on their own: no glowing slab
+	end
 	local root = model.PrimaryPart
 	local height = model:GetAttribute("Height") or 6
 	local plate = Instance.new("Part")
@@ -369,7 +372,7 @@ local function spawnMob(run, defId: string, position: Vector3, opts)
 	model:SetAttribute("MobName", name)
 	model:SetAttribute("Damage", math.max(1, math.floor(damage)))
 	local height = model:GetAttribute("Height") or 6
-	WorldKit.HealthGui(model.PrimaryPart, if isBoss or elite then name else nil, height - (model.PrimaryPart.Position.Y - position.Y) + 1.5)
+	WorldKit.HealthGui(model.PrimaryPart, nil, height - (model.PrimaryPart.Position.Y - position.Y) + 1.5)
 	WorldKit.UpdateHealth(model.PrimaryPart, health, health)
 	if elite then
 		decorateElite(model, affixes[1] and affixes[1].Color)

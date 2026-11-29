@@ -35,6 +35,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local PhysicsService = game:GetService("PhysicsService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local AbilityService = require(script.Parent.AbilityService)
@@ -51,6 +52,7 @@ local BOSS = E.Boss
 local AFFIX = Config.AffixById
 local P = Config.Player
 local TICK = 0.2
+local MOB_GROUP = "Mobs"
 local RED = E.TelegraphColor
 local SECTIONS = Config.Sections
 
@@ -125,12 +127,23 @@ local function groundOf(state): number
 	return state.run.groundY or (state.root.Position.Y - 3)
 end
 
+-- Turning to a target goes through an AlignOrientation (smooth on every
+-- client); writing the root CFrame on the server made mobs stutter.
 local function face(state, position: Vector3)
 	local p = state.root.Position
-	local flat = Vector3.new(position.X, p.Y, position.Z)
-	if (flat - p).Magnitude > 0.1 then
-		state.root.CFrame = CFrame.lookAt(p, flat)
+	local flat = Vector3.new(position.X - p.X, 0, position.Z - p.Z)
+	if flat.Magnitude > 0.1 and state.align then
+		state.align.CFrame = CFrame.lookAt(Vector3.zero, flat)
+		state.align.Enabled = true
 	end
+end
+
+-- Walking: the Humanoid turns the mob itself, the align lets go.
+local function moveTo(state, position: Vector3)
+	if state.align then
+		state.align.Enabled = false
+	end
+	state.humanoid:MoveTo(position)
 end
 
 local function stop(state)
@@ -462,7 +475,7 @@ local function charge(state, model)
 	end
 	-- the dash itself
 	state.humanoid.WalkSpeed = c.Speed
-	state.humanoid:MoveTo(start + look * c.Length)
+	moveTo(state, start + look * c.Length)
 	for _, player in ipairs(membersIn(state, function(p)
 		return Telegraph.InRect(p, cf, c.Length, c.Width)
 	end)) do
@@ -788,7 +801,7 @@ local function tick()
 					task.spawn(melee, state, model, { Telegraph = 0.6, Range = 6 })
 				end
 			else
-				state.humanoid:MoveTo(targetRoot.Position)
+				moveTo(state, targetRoot.Position)
 			end
 			continue
 		end
@@ -809,7 +822,7 @@ local function tick()
 			if distance <= role.Range then
 				task.spawn(selfDestruct, state, model, role)
 			else
-				state.humanoid:MoveTo(targetRoot.Position)
+				moveTo(state, targetRoot.Position)
 			end
 			continue
 		end
@@ -822,7 +835,7 @@ local function tick()
 			if distance < role.Keep then
 				local away = state.root.Position - targetRoot.Position
 				away = Vector3.new(away.X, 0, away.Z)
-				state.humanoid:MoveTo(state.root.Position + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 10)
+				moveTo(state, state.root.Position + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 10)
 			else
 				stop(state)
 			end
@@ -832,11 +845,11 @@ local function tick()
 		elseif kind == "Ranged" or kind == "Turret" then
 			if distance > role.Range - 4 or not canSee(state, targetRoot) then
 				-- too far, or a wall in the way: come closer
-				state.humanoid:MoveTo(targetRoot.Position)
+				moveTo(state, targetRoot.Position)
 			elseif distance < role.Keep * 0.6 then
 				local away = state.root.Position - targetRoot.Position
 				away = Vector3.new(away.X, 0, away.Z)
-				state.humanoid:MoveTo(state.root.Position + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 8)
+				moveTo(state, state.root.Position + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 8)
 			else
 				if clock - state.lastAttack >= cooldown then
 					stop(state)
@@ -847,7 +860,7 @@ local function tick()
 					local to = targetRoot.Position - state.root.Position
 					local side = Vector3.new(-to.Z, 0, to.X)
 					if side.Magnitude > 0.1 then
-						state.humanoid:MoveTo(state.root.Position + side.Unit * E.Strafe.Distance * (if math.random() < 0.5 then -1 else 1))
+						moveTo(state, state.root.Position + side.Unit * E.Strafe.Distance * (if math.random() < 0.5 then -1 else 1))
 					end
 				end
 			end
@@ -859,12 +872,12 @@ local function tick()
 					task.spawn(melee, state, model, role)
 				end
 			elseif distance > E.Surround.From then
-				state.humanoid:MoveTo(targetRoot.Position)
+				moveTo(state, targetRoot.Position)
 			else
 				-- close in from its own side: the group surrounds the player
 				local a = state.slot
 				local ring = math.max(2, role.Range * 0.6)
-				state.humanoid:MoveTo(targetRoot.Position + Vector3.new(math.cos(a) * ring, 0, math.sin(a) * ring))
+				moveTo(state, targetRoot.Position + Vector3.new(math.cos(a) * ring, 0, math.sin(a) * ring))
 			end
 		end
 	end
@@ -891,6 +904,23 @@ function MobAI.Register(run, model)
 		return
 	end
 	pcall(root.SetNetworkOwner, root, nil) -- the server drives mobs
+	-- mobs pass through each other (no shoving in a crowd = no jitter)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = MOB_GROUP
+		end
+	end
+	local faceAt = Instance.new("Attachment")
+	faceAt.Name = "FaceAt"
+	faceAt.Parent = root
+	local align = Instance.new("AlignOrientation")
+	align.Name = "Face"
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = faceAt
+	align.MaxTorque = math.huge
+	align.Responsiveness = E.TurnResponsiveness or 18
+	align.Enabled = false
+	align.Parent = root
 	local isBoss = model:GetAttribute("Boss") == true
 	local roleName = model:GetAttribute("Role") or "Melee"
 	local role = E.Roles[roleName] or E.Roles.Melee
@@ -921,6 +951,7 @@ function MobAI.Register(run, model)
 		lastShock = os.clock() - math.random() * 3,
 		busy = false,
 		cooldownMult = cooldownMult,
+		align = align,
 		slot = math.random() * math.pi * 2, -- its side when surrounding the player
 	}
 	if isBoss then
@@ -940,6 +971,10 @@ function MobAI.Unregister(model)
 end
 
 function MobAI.Init()
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup(MOB_GROUP)
+	end)
+	PhysicsService:CollisionGroupSetCollidable(MOB_GROUP, MOB_GROUP, false)
 	DungeonRuns.OnMobSpawned = MobAI.Register
 	DungeonRuns.OnMobRemoved = MobAI.Unregister
 	Players.PlayerRemoving:Connect(function(player)
