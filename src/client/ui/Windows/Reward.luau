@@ -322,37 +322,194 @@ end
 -- Wheel
 ---------------------------------------------------------------------
 
-local prizeList = Instance.new("Frame")
-prizeList.Size = UDim2.new(1, 0, 0, 200)
-prizeList.BackgroundTransparency = 1
-prizeList.ZIndex = 33
-prizeList.Parent = wheelPage
-local prizeLayout = Instance.new("UIGridLayout")
-prizeLayout.CellSize = UDim2.fromOffset(240, 36)
-prizeLayout.CellPadding = UDim2.fromOffset(8, 6)
-prizeLayout.SortOrder = Enum.SortOrder.LayoutOrder
-prizeLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-prizeLayout.Parent = prizeList
+-- A real wheel of fortune (owner 30.11): a round disc of sectors (one per
+-- prize, Config.Progression.Wheel.Prizes) with an icon and a label each,
+-- a gold pointer on top; a spin turns the disc several times and it slows
+-- down on the prize the server picked.
+local WHEEL_R = 136
+local prizes = Config.Progression.Wheel.Prizes
+local N = #prizes
+local STEP = 360 / N
 local prizeColors = { Style.Colors.Magenta, Style.Colors.Gold, Style.Colors.Cyan, Style.Colors.Green, Style.Colors.Purple, Style.Colors.Orange, Style.Colors.Red, Style.Colors.Blue }
-local prizeCells = {}
-for i, prize in ipairs(Config.Progression.Wheel.Prizes) do
-	local cell = Style.Plate(prizeList, { Size = UDim2.fromOffset(240, 36), Color = prizeColors[(i - 1) % #prizeColors + 1], Transparency = 0.15, ZIndex = 33 })
-	cell.LayoutOrder = i
-	Style.Label(cell, prize.Label, 16, Style.Colors.Text, { Size = UDim2.fromScale(1, 1), ZIndex = 34 })
-	prizeCells[i] = cell
-end
-local wheelInfo = Style.Label(wheelPage, "", 18, Style.Colors.Text, { Position = UDim2.fromOffset(0, 210), Size = UDim2.new(1, 0, 0, 24), ZIndex = 34 })
-local spinButton, setSpinColor = Style.Button(wheelPage, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 244), Size = UDim2.fromOffset(280, 54), Color = Style.Colors.Magenta, Text = "Крутить!", TextSize = 22, ZIndex = 34, Shadow = false })
+local DARK = Color3.fromRGB(16, 16, 22)
 
--- Spins the hub wheel locally: the "Spin" model (disc + pegs) is
--- pivoted around the disc axis.
+local wheelHolder = Instance.new("Frame")
+wheelHolder.AnchorPoint = Vector2.new(0.5, 0)
+wheelHolder.Position = UDim2.new(0.5, 0, 0, 16)
+wheelHolder.Size = UDim2.fromOffset(WHEEL_R * 2, WHEEL_R * 2)
+wheelHolder.BackgroundTransparency = 1
+wheelHolder.ZIndex = 33
+wheelHolder.Parent = wheelPage
+
+-- the disc (everything on it turns with disc.Rotation)
+local disc = Instance.new("Frame")
+disc.Name = "Disc"
+disc.Size = UDim2.fromScale(1, 1)
+disc.BackgroundColor3 = DARK
+disc.ZIndex = 33
+disc.Parent = wheelHolder
+Style.Corner(disc, UDim.new(0.5, 0))
+
+-- a "spoke" layer: a square the size of the disc turned by `angle`
+-- (it turns around the disc center), its children point up from there
+local function spoke(angle: number, z: number): Frame
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundTransparency = 1
+	f.Rotation = angle
+	f.ZIndex = z
+	f.Parent = disc
+	return f
+end
+
+-- sectors: filled with thin rays (UI has no pie shapes)
+local RAYS = 14
+local rayWidth = 2 * WHEEL_R * math.tan(math.rad(STEP / RAYS / 2)) + 1.5
+for i = 1, N do
+	local color = prizeColors[(i - 1) % #prizeColors + 1]:Lerp(DARK, if i % 2 == 0 then 0.62 else 0.5)
+	for r = 0, RAYS - 1 do
+		local f = spoke((i - 1) * STEP + (r + 0.5) * STEP / RAYS, 34)
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 1)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
+		bar.Size = UDim2.new(0, rayWidth, 0.5, -2)
+		bar.BackgroundColor3 = color
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 34
+		bar.Parent = f
+	end
+	-- the thin gold line between two sectors
+	local edge = spoke((i - 1) * STEP, 35)
+	local line = Instance.new("Frame")
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 0.5)
+	line.Size = UDim2.new(0, 2, 0.5, -2)
+	line.BackgroundColor3 = Style.Colors.GoldDim
+	line.BorderSizePixel = 0
+	line.ZIndex = 35
+	line.Parent = edge
+end
+
+-- icon + label of each sector, along the sector's middle
+local prizeLabels = {}
+for i, prize in ipairs(prizes) do
+	local f = spoke((i - 0.5) * STEP, 36)
+	local icon = Style.Icons.Make(f, if prize.Kind == "Boost" then "star" else "credits", 22, prizeColors[(i - 1) % #prizeColors + 1], 37)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0.5, 0, 0.5, -WHEEL_R * 0.8)
+	-- the text runs along the sector, from the rim to the center
+	local label = Style.Label(f, prize.Label, 14, Style.Colors.Text, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -WHEEL_R * 0.47),
+		Size = UDim2.fromOffset(WHEEL_R * 0.5, 20),
+		Rotation = 90,
+		TextScaled = true,
+		TextTruncate = Enum.TextTruncate.None,
+		ZIndex = 37,
+	})
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 14
+	cap.MinTextSize = 8
+	cap.Parent = label
+	prizeLabels[i] = label
+end
+
+-- rim and hub
+local rim = Instance.new("UIStroke")
+rim.Thickness = 5
+rim.Color = Style.Colors.Gold
+rim.Parent = disc
+local hubDot = Instance.new("Frame")
+hubDot.AnchorPoint = Vector2.new(0.5, 0.5)
+hubDot.Position = UDim2.fromScale(0.5, 0.5)
+hubDot.Size = UDim2.fromOffset(44, 44)
+hubDot.BackgroundColor3 = DARK
+hubDot.ZIndex = 40
+hubDot.Parent = wheelHolder
+Style.Corner(hubDot, UDim.new(0.5, 0))
+local hubStroke = Instance.new("UIStroke")
+hubStroke.Thickness = 3
+hubStroke.Color = Style.Colors.Gold
+hubStroke.Parent = hubDot
+local hubIcon = Style.Icons.Make(hubDot, "wheel", 26, Style.Colors.Gold, 41)
+hubIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+hubIcon.Position = UDim2.fromScale(0.5, 0.5)
+
+-- the pointer: a gold diamond half over the rim at the top
+local pointer = Instance.new("Frame")
+pointer.AnchorPoint = Vector2.new(0.5, 0.5)
+pointer.Position = UDim2.new(0.5, 0, 0, 2)
+pointer.Size = UDim2.fromOffset(26, 26)
+pointer.Rotation = 45
+pointer.BackgroundColor3 = Style.Colors.Gold
+pointer.BorderSizePixel = 0
+pointer.ZIndex = 42
+pointer.Parent = wheelHolder
+local pointerStroke = Instance.new("UIStroke")
+pointerStroke.Thickness = 2
+pointerStroke.Color = DARK
+pointerStroke.Parent = pointer
+
+local wheelInfo = Style.Label(wheelPage, "", 16, Style.Colors.Text, { Position = UDim2.fromOffset(0, WHEEL_R * 2 + 24), Size = UDim2.new(1, 0, 0, 22), ZIndex = 34 })
+local spinButton, setSpinColor = Style.Button(wheelPage, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, WHEEL_R * 2 + 50), Size = UDim2.fromOffset(260, 46), Color = Style.Colors.Magenta, Text = "Крутить!", TextSize = 20, ZIndex = 34, Shadow = false })
+
+local SPIN_SECONDS = 4.5
+local spinning = false
+local function spinDisc(prizeIndex: number)
+	spinning = true
+	-- the sector's middle must end under the pointer (angle 0 at the top);
+	-- a little random offset inside the sector looks natural
+	local current = disc.Rotation
+	local center = (prizeIndex - 0.5) * STEP + (math.random() - 0.5) * STEP * 0.6
+	local stopAt = -center
+	local delta = (stopAt - current) % 360
+	local target = current + 360 * 5 + delta
+	local tween = TweenService:Create(disc, TweenInfo.new(SPIN_SECONDS, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = target })
+	tween:Play()
+	-- ticks: a short click every time a sector edge passes the pointer
+	task.spawn(function()
+		local lastSector = math.floor(disc.Rotation / STEP)
+		while spinning do
+			local sector = math.floor(disc.Rotation / STEP)
+			if sector ~= lastSector then
+				lastSector = sector
+				Style.PlaySound(Config.Sounds.Buy, 2.2, 0.12)
+				local s = pointer:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", pointer)
+				s.Scale = 1.25
+				Style.Tween(s, 0.08, { Scale = 1 })
+			end
+			task.wait()
+		end
+	end)
+	tween.Completed:Wait()
+	spinning = false
+	disc.Rotation = target % 360
+	-- the prize lights up
+	local label = prizeLabels[prizeIndex]
+	if label then
+		local color = prizeColors[(prizeIndex - 1) % #prizeColors + 1]
+		label.TextColor3 = color
+		local s = Instance.new("UIScale")
+		s.Parent = label
+		Style.Tween(s, 0.25, { Scale = 1.3 }, Enum.EasingStyle.Back)
+		Popups.Flash(color)
+		task.delay(1.6, function()
+			Style.Tween(s, 0.2, { Scale = 1 })
+			label.TextColor3 = Style.Colors.Text
+			task.delay(0.25, function()
+				s:Destroy()
+			end)
+		end)
+	end
+end
+
+-- The hub wheel (the "Spin" model, disc + pegs) turns too.
 local function spinHubWheel(prizeIndex)
 	local hub = Workspace:FindFirstChild("Hub")
 	local wheel = hub and hub:FindFirstChild("Wheel")
 	local spin = wheel and wheel:FindFirstChild("Spin")
 	if spin and spin.PrimaryPart then
-		local n = #Config.Progression.Wheel.Prizes
-		local target = (prizeIndex - 1) / n * 360 + 360 * 4
+		local target = (prizeIndex - 1) / N * 360 + 360 * 4
 		local start = spin:GetPivot()
 		local value = Instance.new("NumberValue")
 		value.Changed:Connect(function(v)
@@ -360,21 +517,10 @@ local function spinHubWheel(prizeIndex)
 				spin:PivotTo(start * CFrame.Angles(math.rad(v), 0, 0))
 			end
 		end)
-		local tween = TweenService:Create(value, TweenInfo.new(3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Value = target })
+		local tween = TweenService:Create(value, TweenInfo.new(SPIN_SECONDS, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Value = target })
 		tween:Play()
 		tween.Completed:Once(function()
 			value:Destroy()
-		end)
-	end
-	local cell = prizeCells[prizeIndex]
-	if cell then
-		task.delay(3, function()
-			local s = Instance.new("UIScale")
-			s.Parent = cell
-			Style.Tween(s, 0.25, { Scale = 1.15 }, Enum.EasingStyle.Back)
-			task.delay(1.2, function()
-				Style.Tween(s, 0.2, { Scale = 1 })
-			end)
 		end)
 	end
 end
@@ -474,10 +620,14 @@ dailyButton.Activated:Connect(function()
 end)
 
 spinButton.Activated:Connect(function()
+	if spinning then
+		return
+	end
 	call("Spin", nil, function(ok, message, prizeIndex)
 		if ok then
 			spinHubWheel(prizeIndex)
-			task.delay(3, function()
+			task.spawn(function()
+				spinDisc(prizeIndex)
 				Popups.Toast(message or "", "gold")
 				Style.PlaySound(Config.Sounds.Buy, 1.3, 0.6)
 			end)
