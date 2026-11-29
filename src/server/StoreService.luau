@@ -32,8 +32,39 @@ local StoreService = {}
 
 local purchases = DataStoreService:GetDataStore(Config.Store.PurchaseStore)
 
--- Gives a product to a loaded player. Returns a message or nil on failure.
-local function grant(player, product): string?
+-- A case: the rarity from product.Odds, a weapon of the player's class at
+-- the player's level (best rolls).
+local caseRng = Random.new()
+local function rollCase(player, product)
+	local total = 0
+	for _, rarity in ipairs(Config.Rarities) do
+		total += product.Odds[rarity.Id] or 0
+	end
+	local roll, rarityId = caseRng:NextNumber() * total, nil
+	for _, rarity in ipairs(Config.Rarities) do
+		local weight = product.Odds[rarity.Id] or 0
+		if weight > 0 then
+			rarityId = rarity.Id
+			roll -= weight
+			if roll <= 0 then
+				break
+			end
+		end
+	end
+	local classId = PlayerState.ClassOf(player)
+	local pool = {}
+	for _, weapon in ipairs(Config.Weapons) do
+		if weapon.Biome and (classId == "" or weapon.Class == classId) then
+			table.insert(pool, weapon)
+		end
+	end
+	local base = pool[caseRng:NextInteger(1, #pool)]
+	return ItemService.MakeStoreItem(player, "W", base, rarityId, false)
+end
+
+-- Gives a product to a loaded player. Returns a message (nil on failure)
+-- and an optional payload for the client (a case: the item instance).
+local function grant(player, product): (string?, any)
 	local data = DataService.Get(player)
 	if not data or not PlayerState.IsReady(player) then
 		return nil
@@ -83,8 +114,40 @@ local function grant(player, product): string?
 				return ("%s уже есть: +%s нано-кредитов"):format(weapon.Name, Format.Number(amount))
 			end
 		end
-		ItemService.Give(player, Items.FromCatalog("W", weapon), { Force = true, Equip = true })
-		return "Получено: " .. weapon.Name .. "!"
+		-- an exclusive of the product's rarity that grows with the player
+		local instance = ItemService.MakeStoreItem(player, "W", weapon, product.Rarity or weapon.Rarity, true)
+		ItemService.Give(player, instance, { Force = true, Equip = true })
+		return "Получено: " .. weapon.Name .. "!", { Kind = "Item", Item = instance }
+	elseif product.Kind == "Case" then
+		local instance = rollCase(player, product)
+		ItemService.Give(player, instance, { Force = true })
+		local view = Items.Resolve(instance)
+		return ("%s: %s (%s)"):format(product.Name, view and view.Name or "?", Config.Rarity[instance.R].Name), { Kind = "Case", Item = instance, Product = product.Key }
+	elseif product.Kind == "Ability" then
+		local node = Config.SkillById[product.Item or ""]
+		if not node then
+			return nil
+		end
+		data.Exclusives = if type(data.Exclusives) == "table" then data.Exclusives else {}
+		data.Exclusives.Abilities = if type(data.Exclusives.Abilities) == "table" then data.Exclusives.Abilities else {}
+		if data.Exclusives.Abilities[node.Id] then
+			local amount = PlayerState.AddCredits(player, Config.Store.DuplicateCreditsPerRobux * product.Price)
+			return ("%s уже есть: +%s нано-кредитов"):format(node.Name, Format.Number(amount))
+		end
+		data.Exclusives.Abilities[node.Id] = true
+		-- straight onto a free Q / E / R of the current class
+		local classId = PlayerState.ClassOf(player)
+		if classId ~= "" then
+			local record = PlayerState.ClassRecord(data, classId)
+			for _, slot in ipairs(Config.Skills.Slots) do
+				if not Config.SkillById[record.Loadout[slot] or ""] then
+					record.Loadout[slot] = node.Id
+					break
+				end
+			end
+		end
+		PlayerState.Sync(player)
+		return "Новая способность: " .. node.Name .. "!", { Kind = "Ability", Id = node.Id }
 	elseif product.Kind == "ArmorSet" then
 		local owned = {}
 		for _, item in pairs(data.Items) do
@@ -94,7 +157,8 @@ local function grant(player, product): string?
 		for _, piece in ipairs(Config.Armor) do
 			if piece.Set == product.Item and not owned[piece.Id] then
 				got = true
-				ItemService.Give(player, Items.FromCatalog("A", piece), { Force = true, Equip = true, NoSync = true })
+				local instance = ItemService.MakeStoreItem(player, "A", piece, product.Rarity or piece.Rarity, true)
+				ItemService.Give(player, instance, { Force = true, Equip = true, NoSync = true })
 			end
 		end
 		PlayerState.Sync(player)
@@ -105,6 +169,19 @@ local function grant(player, product): string?
 		return "Получено: " .. Config.ArmorSets[product.Item].Name .. "!"
 	end
 	return nil
+end
+
+-- Server-side grant (codes / events / tests): (player, productKey) -> message, payload
+function StoreService.Grant(player, key: string)
+	local product = Config.ProductByKey[key]
+	if not product then
+		return nil
+	end
+	local message, payload = grant(player, product)
+	if message then
+		Remotes.Get("StoreNotify"):FireClient(player, message, payload)
+	end
+	return message, payload
 end
 
 local function processReceipt(receipt)
@@ -128,7 +205,7 @@ local function processReceipt(receipt)
 	if not player then
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- granted on the next join
 	end
-	local message = grant(player, product)
+	local message, payload = grant(player, product)
 	if not message then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -144,7 +221,7 @@ local function processReceipt(receipt)
 	if not marked then
 		warn("[StoreService] could not record purchase " .. key)
 	end
-	Remotes.Get("StoreNotify"):FireClient(player, message)
+	Remotes.Get("StoreNotify"):FireClient(player, message, payload)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 

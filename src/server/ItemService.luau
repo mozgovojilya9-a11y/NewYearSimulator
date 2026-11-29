@@ -66,6 +66,24 @@ function ItemService.Give(player, instance, opts)
 	return view
 end
 
+-- A store item (30.11): `base` from the catalog at the player's level with
+-- the best rolls. scaling = true marks it X: its item level then follows
+-- the player's level (PlayerState.Sync) - an exclusive never gets old.
+function ItemService.MakeStoreItem(player, kind: string, base, rarityId: string, scaling: boolean?)
+	local data = DataService.Get(player)
+	local instance = {
+		B = base.Id,
+		K = kind,
+		R = rarityId,
+		L = math.clamp(data and data.Level or 1, 1, Config.Items.MaxLevel),
+		Q = Config.Items.Roll[2],
+		E = 0,
+		X = if scaling then true else nil,
+	}
+	Items.FillProps(rng, instance, true)
+	return instance
+end
+
 -- A fresh drop for the player (class-aware).
 function ItemService.Generate(player, level: number, rarityId: string, kind: string?)
 	return Items.Generate(rng, { Level = level, Rarity = rarityId, Class = PlayerState.ClassOf(player), Kind = kind })

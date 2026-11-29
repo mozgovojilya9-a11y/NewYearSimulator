@@ -207,7 +207,8 @@ local function equip(player, data, slot, nodeId)
 		record.Loadout[slot] = nil
 	else
 		local node = Config.SkillById[nodeId]
-		if not node or node.Class ~= data.Class or not node.Active or rankOf(record, nodeId) == 0 then
+		local bought = PlayerState.OwnsAbility(data, nodeId) -- store abilities fit any class
+		if not node or not node.Active or (not bought and (node.Class ~= data.Class or rankOf(record, nodeId) == 0)) then
 			return false, "Приём не изучен"
 		end
 		for _, other in ipairs(SK.Slots) do

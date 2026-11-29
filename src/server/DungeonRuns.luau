@@ -55,6 +55,7 @@ local E = Config.Enemies
 local CB = Config.Combat
 local Looks = Config.MobLooks
 local GR = Config.Grades
+local G = Config.Gates
 
 local runs = {} -- [run] = true
 local runOf = {} -- [player] = run
@@ -138,6 +139,7 @@ local function waveState(run)
 		Total = if zone then zone.Total else run.total,
 		Phase = run.phase,
 		Red = run.red,
+		Difficulty = run.diff.Id,
 		Contract = DungeonRuns.ContractState and DungeonRuns.ContractState(run),
 	}
 end
@@ -332,8 +334,9 @@ local function spawnMob(run, defId: string, position: Vector3, opts)
 	-- the enemy's LEVEL: the location's level, + per section, + for the boss
 	local D = Config.Difficulty
 	local mobLevel = run.location.Level + math.max(0, tier - run.location.Tier) * D.LevelPerSection + (if isBoss then D.BossLevels else 0)
-	local health = Config.MobHealthAt(mobLevel, isBoss) * (if isBoss then 1 else role.Health) * healthScale
-	local damage = Config.MobDamageAt(mobLevel, isBoss) * (if isBoss then 1 else role.Damage)
+	local diff = run.diff
+	local health = Config.MobHealthAt(mobLevel, isBoss) * (if isBoss then 1 else role.Health) * healthScale * diff.Health
+	local damage = Config.MobDamageAt(mobLevel, isBoss) * (if isBoss then 1 else role.Damage) * diff.Damage
 	if elite then
 		health *= E.Elite.Health
 		damage *= E.Elite.Damage
@@ -350,7 +353,8 @@ local function spawnMob(run, defId: string, position: Vector3, opts)
 	end
 	local minHits = D.MinHits
 	local kind = if isBoss then "Boss" elseif elite then "Elite" else (def.Role or "Melee")
-	health = math.max(health, strongest * (minHits[kind] or minHits.Default) * healthScale)
+	-- (harder difficulties raise the floor too; Easy keeps the plain floor)
+	health = math.max(health, strongest * (minHits[kind] or minHits.Default) * healthScale * math.max(1, diff.Health))
 	if run.red then
 		health *= Config.RedGate.Health
 		damage *= Config.RedGate.Damage
@@ -416,7 +420,7 @@ local function groupList(run, zoneIndex: number, count: number)
 	local countScale = teamScale(run)
 	count = math.floor(count * countScale + 0.5) + (if run.red then Config.RedGate.ExtraEnemies else 0)
 	local table_ = run.location.Elites or W.Elites -- a location may set its own (the very first one has none)
-	local elites = table_[math.min(zoneIndex, #table_)] + (if #run.players > 2 then 1 else 0)
+	local elites = table_[math.min(zoneIndex, #table_)] + (if #run.players > 2 then 1 else 0) + run.diff.Elites
 	elites = math.min(elites, count - 1)
 	local pool = run.location.Mobs
 	local list = {}
@@ -550,6 +554,7 @@ local function summaryFor(run, player, result: string, grade, elapsed)
 		LocationId = run.location.Id,
 		Rank = run.location.Rank,
 		Red = run.red,
+		Difficulty = run.diff.Id,
 		Grade = grade and grade.Id or nil,
 		Bonus = grade and grade.Items or 0,
 		Time = math.floor(elapsed or (os.clock() - run.started)),
@@ -765,6 +770,20 @@ local function bossDefeated(run, position: Vector3)
 			if not best or order[grade.Id] < (order[best] or 9) then
 				data.Gates.Cleared[run.location.Id] = grade.Id
 			end
+			-- the highest difficulty cleared here opens the next one
+			data.Gates.Diff = if type(data.Gates.Diff) == "table" then data.Gates.Diff else {}
+			-- (a clear from before difficulties existed counts as Normal)
+			local had = tonumber(data.Gates.Diff[run.location.Id]) or (if best then G.DifficultyById.Normal.Index else 0)
+			if not run.red and run.diff.Index < had then
+				data.Gates.Diff[run.location.Id] = had
+			end
+			if not run.red and run.diff.Index > had then
+				data.Gates.Diff[run.location.Id] = run.diff.Index
+				if run.diff.Index < #G.Difficulties then
+					local nextDiff = G.Difficulties[run.diff.Index + 1]
+					Remotes.Notify(player, ("Открыта сложность «%s»"):format(nextDiff.Name), "gold")
+				end
+			end
 			-- the fastest clear of this location (Статистика)
 			data.Gates.BestTime = if type(data.Gates.BestTime) == "table" then data.Gates.BestTime else {}
 			local seconds = math.floor(elapsed)
@@ -846,7 +865,11 @@ local function kill(model, killer, quiet: boolean?)
 		local _, count = affixes:gsub(",", ",")
 		weight *= 1 + (count + 1) * E.Affixes.Loot -- every affix: more loot
 	end
-	local lootInfo = { Rank = run.location.Rank, Enemy = enemy, Elite = elite, Red = run.red, Weight = weight, Level = run.location.Level }
+	local diff = run.diff
+	local lootInfo = {
+		Rank = Config.LootRankFor(run.location.Rank, diff), Enemy = enemy, Elite = elite, Red = run.red, Weight = weight, Level = run.location.Level,
+		Xp = diff.Xp, Credits = diff.Credits, Drop = diff.Drop, Luck = diff.Luck, -- difficulty (Config.Gates.Difficulties)
+	}
 	if killer and run.stats[killer] then
 		run.stats[killer].kills += 1
 	end
@@ -1142,6 +1165,8 @@ function DungeonRuns.Start(location, players, opts)
 		location = location,
 		players = table.clone(players),
 		red = opts.Red == true,
+		-- difficulty (Config.Gates.Difficulties); Red Gates are Normal + their own boost
+		diff = if opts.Red then G.DifficultyById.Normal else (G.DifficultyById[opts.Difficulty or ""] or G.DifficultyById[G.DefaultDifficulty]),
 		mobs = {},
 		stats = {},
 		loot = {},

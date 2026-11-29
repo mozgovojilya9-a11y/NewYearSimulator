@@ -589,6 +589,9 @@ function AbilityService.Use(player, slot: string, aim)
 	local record = PlayerState.ClassRecord(data, classId)
 	local node = Config.SkillById[record.Loadout[slot] or ""]
 	local rank = node and ranks[node.Id] or 0
+	if node and node.Exclusive and PlayerState.OwnsAbility(data, node.Id) then
+		rank = 1 -- a store ability (any class)
+	end
 	if not node or not node.Active or rank <= 0 then
 		return
 	end

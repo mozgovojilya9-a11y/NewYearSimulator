@@ -43,6 +43,7 @@ local content = window.Content
 
 local selectedRank = "E"
 local selectedLocation = G.Locations[1].Id
+local selectedDiff = G.DefaultDifficulty -- Config.Gates.Difficulties
 local party = nil -- { Id, Leader, Members }
 local search = nil -- { Location, Ends, Count }
 local refresh
@@ -55,6 +56,12 @@ end
 local function decode(attribute: string)
 	local ok, value = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute(attribute) or "{}")
 	return if ok and type(value) == "table" then value else {}
+end
+
+-- Is a difficulty open on this location (same rule as the server)?
+local function diffOpen(location, diffId: string): (boolean, string?)
+	local cleared = decode("GateDiff")
+	return Config.DifficultyOpen(location, diffId, player:GetAttribute("Level") or 1, tonumber(cleared[location.Id]) or 0)
 end
 
 local busy = false
@@ -230,6 +237,15 @@ local function cardFor(location)
 	local soon = Style.Label(card, Style.Upper(T.Soon), 13, C.Muted, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -8), Size = UDim2.fromOffset(120, 16), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 35 })
 	card.Activated:Connect(function()
 		selectedLocation = location.Id
+		-- keep the difficulty if it is open here, else the hardest open one below it
+		if not diffOpen(location, selectedDiff) then
+			for i = G.DifficultyById[selectedDiff].Index, 1, -1 do
+				if diffOpen(location, G.Difficulties[i].Id) then
+					selectedDiff = G.Difficulties[i].Id
+					break
+				end
+			end
+		end
 		refresh()
 	end)
 	cards[location.Id] = { card = card, shape = shape, rec = rec, info = info, grade = grade, soon = soon }
@@ -279,16 +295,43 @@ local dText = Style.Label(right, "", 12, C.Muted, { Position = UDim2.fromOffset(
 local dRec = Style.Label(right, "", 12, C.Text, { Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, RichText = true, ZIndex = 35 })
 local dInfo = Style.Label(right, "", 12, C.Text, { Position = UDim2.fromOffset(12, 88), Size = UDim2.new(1, -24, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ZIndex = 35 })
 local dDrop = Style.Label(right, "", 11, C.Muted, { Position = UDim2.fromOffset(12, 122), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, RichText = true, ZIndex = 35 })
-local startButton, startColor = Style.Button(right, { Position = UDim2.fromOffset(12, 146), Size = UDim2.new(1, -24, 0, 40), Text = "", TextSize = 16, Color = C.Gold, Icon = "play", ZIndex = 35 })
-local searchButton, searchColor = Style.Button(right, { Position = UDim2.fromOffset(12, 192), Size = UDim2.new(1, -24, 0, 34), Text = "", TextSize = 13, Color = C.Card, Icon = "user", ZIndex = 35 })
-Style.Rule(right, { Position = UDim2.fromOffset(10, 236), Size = UDim2.new(1, -20, 0, 1), ZIndex = 34 })
-Style.Label(right, PT.Group, 12, C.Gold, { Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 35 })
+-- difficulty: 4 buttons (Лёгкая … Экстрим), a lock on the closed ones,
+-- and a line with what the selected one changes
+local DT = G.DiffTexts
+local diffButtons = {}
+local DIFF_W = (RIGHT_W - 24 - 3 * 4) / 4
+for i, diff in ipairs(G.Difficulties) do
+	local button = Instance.new("TextButton")
+	button.Name = diff.Id
+	button.Position = UDim2.fromOffset(12 + (i - 1) * (DIFF_W + 4), 142)
+	button.Size = UDim2.fromOffset(DIFF_W, 30)
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	button.Text = ""
+	button.ZIndex = 35
+	button.Parent = right
+	local _, shape = Style.Panel(button, { Size = UDim2.fromScale(1, 1), Fill = C.Card, Border = C.Line, Cut = 5, ZIndex = 35 })
+	local label = Style.Label(button, diff.Name, 11, diff.Color, { Size = UDim2.fromScale(1, 1), ZIndex = 37 })
+	local lock = Icons.Make(button, "lock", 12, C.Muted, 38)
+	lock.AnchorPoint = Vector2.new(1, 0)
+	lock.Position = UDim2.new(1, -3, 0, 2)
+	diffButtons[diff.Id] = { shape = shape, label = label, lock = lock }
+	button.Activated:Connect(function()
+		selectedDiff = diff.Id
+		refresh()
+	end)
+end
+local diffInfo = Style.Label(right, "", 11, C.Muted, { Position = UDim2.fromOffset(12, 176), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 35 })
+local startButton, startColor = Style.Button(right, { Position = UDim2.fromOffset(12, 198), Size = UDim2.new(1, -24, 0, 40), Text = "", TextSize = 16, Color = C.Gold, Icon = "play", ZIndex = 35 })
+local searchButton, searchColor = Style.Button(right, { Position = UDim2.fromOffset(12, 244), Size = UDim2.new(1, -24, 0, 32), Text = "", TextSize = 13, Color = C.Card, Icon = "user", ZIndex = 35 })
+Style.Rule(right, { Position = UDim2.fromOffset(10, 284), Size = UDim2.new(1, -20, 0, 1), ZIndex = 34 })
+Style.Label(right, PT.Group, 12, C.Gold, { Position = UDim2.fromOffset(12, 290), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 35 })
 local memberLabels = {}
 for i = 1, Config.Party.Max do
-	memberLabels[i] = Style.Label(right, "", 13, C.Text, { Position = UDim2.fromOffset(12, 264 + (i - 1) * 22), Size = UDim2.new(1, -24, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 35 })
+	memberLabels[i] = Style.Label(right, "", 13, C.Text, { Position = UDim2.fromOffset(12, 308 + (i - 1) * 19), Size = UDim2.new(1, -24, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 35 })
 end
-local inviteButton = Style.Button(right, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -52), Size = UDim2.new(1, -24, 0, 34), Text = PT.InviteTitle, TextSize = 13, Color = C.Card, Icon = "plus", ZIndex = 35 })
-local leaveButton = Style.Button(right, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 34), Text = PT.Leave, TextSize = 13, Color = C.Card, ZIndex = 35 })
+local inviteButton = Style.Button(right, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = UDim2.new(0.5, -15, 0, 32), Text = PT.InviteTitle, TextSize = 12, Color = C.Card, Icon = "plus", ZIndex = 35 })
+local leaveButton = Style.Button(right, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.new(0.5, -15, 0, 32), Text = PT.Leave, TextSize = 12, Color = C.Card, ZIndex = 35 })
 
 -- invite list overlay (players on the server)
 local overlay = Style.Panel(content, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, RIGHT_W, 1, 0), Fill = C.PanelDark, Transparency = 0.02, Border = C.GoldDim, Cut = 10, ZIndex = 40, Visible = false })
@@ -339,7 +382,7 @@ end)
 startButton.Activated:Connect(function()
 	local location = Config.LocationById[selectedLocation]
 	if location and location.Ready then
-		call(gateRemote, "Start", location.Id)
+		call(gateRemote, "Start", location.Id, selectedDiff)
 	end
 end)
 searchButton.Activated:Connect(function()
@@ -365,6 +408,10 @@ local function rankOpen(rank: string): (boolean, string)
 		return false, T.NeedRank:format(info.Requires)
 	end
 	return false, T.Locked
+end
+
+local function fmt(x: number): string
+	return if x == math.floor(x) then tostring(x) else ("%.1f"):format(x)
 end
 
 local function dropText(rank: string): string
@@ -425,10 +472,28 @@ function refresh()
 		dText.Text = location.Text or ""
 		dRec.Text = "Рекомендуется: " .. recommendText(location)
 		dInfo.Text = T.Zones:format(#location.Sections, location.Enemies, boss and boss.Name or "?") .. "\n" .. (if best[location.Id] then T.Best:format(best[location.Id]) else "")
-		dDrop.Text = dropText(location.Rank)
-		local canStart = location.Ready and rankIsOpen
+		-- difficulty row
+		local diffCleared = tonumber(decode("GateDiff")[location.Id]) or 0
+		for _, diff in ipairs(G.Difficulties) do
+			local ui = diffButtons[diff.Id]
+			local open = diffOpen(location, diff.Id)
+			ui.lock.Visible = not open
+			ui.label.TextTransparency = if open then 0 else 0.45
+			ui.shape.SetBorder(if diff.Id == selectedDiff then diff.Color elseif diff.Index <= diffCleared then C.GoldDim else C.Line)
+		end
+		local diff = G.DifficultyById[selectedDiff]
+		local diffIsOpen, diffReason = diffOpen(location, selectedDiff)
+		if diffIsOpen then
+			diffInfo.Text = DT.Line:format(fmt(diff.Health), fmt(diff.Xp), fmt(diff.Drop)) .. (if diff.RankUp > 0 then DT.RankUp:format(Config.LootRankFor(location.Rank, diff)) else "")
+			diffInfo.TextColor3 = diff.Color
+		else
+			diffInfo.Text = diffReason or T.Locked
+			diffInfo.TextColor3 = RED
+		end
+		dDrop.Text = dropText(Config.LootRankFor(location.Rank, diff))
+		local canStart = location.Ready and rankIsOpen and diffIsOpen
 		local leader = not party or party.Leader == player.UserId
-		startButton.Text = if not location.Ready then T.Soon elseif not rankIsOpen then T.Locked elseif not leader then T.NotLeader elseif party then ("%s (%d)"):format(T.Party, #party.Members) else T.Solo
+		startButton.Text = if not location.Ready then T.Soon elseif not rankIsOpen or not diffIsOpen then T.Locked elseif not leader then T.NotLeader elseif party then ("%s (%d)"):format(T.Party, #party.Members) else T.Solo
 		startColor(if canStart and leader then C.Gold else C.Card)
 		startButton.Active = canStart and leader
 		searchButton.Visible = canStart and not party

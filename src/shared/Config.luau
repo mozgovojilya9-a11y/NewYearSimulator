@@ -50,10 +50,11 @@ Config.StartingData = {
 	Xp = 0,
 	SkillPoints = 0, -- old field (points are now Config.Skills.PointsAtLevel per class)
 	Class = "", -- "" until the player picks one (class selection screen)
-	Gates = { Cleared = {} }, -- [locationId] = best grade ("S".."C")
+	Gates = { Cleared = {}, Diff = {} }, -- Cleared[locationId] = best grade ("S".."C"); Diff[locationId] = highest difficulty index cleared
 	Story = { Step = 1, Count = 0, Seen = 0 }, -- mentor chain: current step, progress counter, step already heard
 	Classes = {}, -- [classId] = { Skills = { [nodeId] = rank }, Loadout = { Q = nodeId, ... }, Resets = n }
 	Boosts = { Xp = 0, Damage = 0, Loot = 0, Credits = 0 }, -- timed x2 boosts: os.time() they end
+	Exclusives = { Abilities = {} }, -- store abilities owned: Abilities[id] = true
 	LastSeen = 0, -- os.time() of the last save
 }
 -- Fields from older versions that are migrated / dropped on load
@@ -294,10 +295,28 @@ Config.Products = {
 	{ Key = "ChestLava", Id = 0, Icon = "chest", Name = "Контейнер реактора", Price = 149, Kind = "Chest", Rank = "C", Rolls = 3 },
 	{ Key = "ChestAbyss", Id = 0, Icon = "chest", Name = "Контейнер Нексуса", Price = 199, Kind = "Chest", Rank = "B", Rolls = 3 },
 
-	{ Key = "WeaponPatron", Id = 0, Icon = "sword", Name = "Клинок Покровителя", Price = 149, Kind = "Weapon", Item = "PatronBlade" },
-	{ Key = "WeaponComet", Id = 0, Icon = "spear", Name = "Кометное копьё", Price = 249, Kind = "Weapon", Item = "CometSword" },
-	{ Key = "WeaponCrown", Id = 0, Icon = "crown", Name = "Коронный излучатель", Price = 399, Kind = "Weapon", Item = "CrownBlade" },
-	{ Key = "ArmorRoyal", Id = 0, Icon = "shield", Name = "Королевский сет", Price = 299, Kind = "ArmorSet", Item = "Royal" },
+	-- Эксклюзивы (30.11): Rarity of the item; it GROWS with the player (its
+	-- item level follows the player's level, instance flag X).
+	{ Key = "WeaponPatron", Id = 0, Tab = "Exclusive", Icon = "sword", Name = "Клинок Покровителя", Price = 299, Kind = "Weapon", Item = "PatronBlade", Rarity = "Mythic" },
+	{ Key = "WeaponComet", Id = 0, Tab = "Exclusive", Icon = "spear", Name = "Кометное копьё", Price = 299, Kind = "Weapon", Item = "CometSword", Rarity = "Mythic" },
+	{ Key = "WeaponCrown", Id = 0, Tab = "Exclusive", Icon = "blaster", Name = "Коронный излучатель", Price = 299, Kind = "Weapon", Item = "CrownBlade", Rarity = "Mythic" },
+	{ Key = "ArmorRoyal", Id = 0, Tab = "Exclusive", Icon = "shield", Name = "Королевский сет", Price = 399, Kind = "ArmorSet", Item = "Royal", Rarity = "Mythic" },
+
+	-- Кейсы: one weapon of the player's class at the player's level, the
+	-- rarity rolled from Odds (shown on the card). Paid random items: off
+	-- where PolicyService restricts them (attribute PaidPullsOff).
+	{ Key = "CaseSteel", Id = 0, Tab = "Cases", Icon = "chest", Name = "Стальной кейс", Price = 49, Kind = "Case", Color = Color3.fromRGB(170, 180, 195),
+		Odds = { Rare = 62, Epic = 30, Legendary = 7, Mythic = 1 } },
+	{ Key = "CaseGold", Id = 0, Tab = "Cases", Icon = "chest", Name = "Золотой кейс", Price = 149, Kind = "Case", Color = Color3.fromRGB(255, 201, 60),
+		Odds = { Epic = 55, Legendary = 35, Mythic = 9, Secret = 1 } },
+	{ Key = "CaseNexus", Id = 0, Tab = "Cases", Icon = "chest", Name = "Кейс Нексуса", Price = 349, Kind = "Case", Color = Color3.fromRGB(255, 61, 184),
+		Odds = { Legendary = 62, Mythic = 33, Secret = 5 } },
+
+	-- Способности: Item = Config.ExclusiveAbilities id, any class, Q / E / R
+	{ Key = "AbilityMeteor", Id = 0, Tab = "Abilities", Icon = "burst", Name = "Метеор", Price = 199, Kind = "Ability", Item = "X_Meteor" },
+	{ Key = "AbilityChain", Id = 0, Tab = "Abilities", Icon = "bolt", Name = "Цепная молния", Price = 149, Kind = "Ability", Item = "X_Chain" },
+	{ Key = "AbilityPhoenix", Id = 0, Tab = "Abilities", Icon = "heart", Name = "Нано-феникс", Price = 149, Kind = "Ability", Item = "X_Phoenix" },
+	{ Key = "AbilityTitan", Id = 0, Tab = "Abilities", Icon = "flame", Name = "Гнев титана", Price = 199, Kind = "Ability", Item = "X_Titan" },
 }
 Config.ProductById = {} -- [product id] = product (only real ids)
 Config.ProductByKey = {}
@@ -313,6 +332,9 @@ Config.Store = {
 	-- Products without a Tab are not sold in the store (the gear chests are
 	-- paid random items: off until they follow the PolicyService rules).
 	Tabs = {
+		{ Id = "Exclusive", Text = "Эксклюзивы", Line = "Только за Robux. Растут вместе с тобой: уровень предмета = твой уровень." },
+		{ Id = "Cases", Text = "Кейсы", Line = "Оружие твоего класса твоего уровня. Шансы указаны на кейсе." },
+		{ Id = "Abilities", Text = "Способности", Line = "Особые приёмы для любого класса. Ставь на Q / E / R." },
 		{ Id = "Market", Text = "Рынок", Line = "Товары за кредиты. Меняются каждые 10 минут." },
 		{ Id = "Crystals", Text = "Кристаллы", Line = "Кристаллы — крутки в Терминале снабжения и смена класса. Кредиты — Кузница и сбросы." },
 		{ Id = "Passes", Text = "Пассы", Line = "Навсегда: покупаются один раз и работают всегда." },
@@ -460,6 +482,65 @@ for order, location in ipairs(Config.Gates.Locations) do
 	end
 	location.BossTier = location.BossTier or (location.Tier + #location.Sections * location.TierStep) -- the very first boss is set lower
 	Config.LocationById[location.Id] = location
+end
+
+-- Difficulty of a gate run (owner 30.11): picked in the Gates window for
+-- every location. Harder = stronger enemies, more XP / credits / loot.
+-- A difficulty opens at the location's Level + LevelAdd AND once the
+-- previous one (Requires) was cleared on THIS location, so a weak player
+-- can't walk into Extreme. Health / Damage = enemy multipliers (the
+-- MinHits floor still applies), Xp / Credits = kill rewards, Drop = drop
+-- chance, Luck = x weights of the rarest rarities (like the Luck stat),
+-- RankUp = loot rolled from the next rank's tables (rarer gear), Extra /
+-- MinStep = boss chest items / its first item a step rarer, Elites = +
+-- elites per section.
+Config.Gates.Difficulties = {
+	{ Id = "Easy", Name = "Лёгкая", Short = "I", Color = Color3.fromRGB(90, 230, 110), LevelAdd = -5,
+		Health = 0.6, Damage = 0.55, Xp = 0.6, Credits = 0.6, Drop = 0.75, Luck = 1, RankUp = 0, Extra = 0, MinStep = 0, Elites = 0 },
+	{ Id = "Normal", Name = "Нормальная", Short = "II", Color = Color3.fromRGB(80, 170, 255), LevelAdd = 0,
+		Health = 1, Damage = 1, Xp = 1, Credits = 1, Drop = 1, Luck = 1, RankUp = 0, Extra = 0, MinStep = 0, Elites = 0 },
+	{ Id = "Hard", Name = "Сложная", Short = "III", Color = Color3.fromRGB(255, 160, 50), LevelAdd = 8, Requires = "Normal",
+		Health = 2, Damage = 1.6, Xp = 1.7, Credits = 1.6, Drop = 1.35, Luck = 1.6, RankUp = 0, Extra = 1, MinStep = 1, Elites = 1 },
+	{ Id = "Extreme", Name = "Экстрим", Short = "IV", Color = Color3.fromRGB(255, 60, 70), LevelAdd = 18, Requires = "Hard",
+		Health = 3.4, Damage = 2.3, Xp = 2.6, Credits = 2.5, Drop = 1.7, Luck = 2.2, RankUp = 1, Extra = 2, MinStep = 1, Elites = 2 },
+}
+Config.Gates.DifficultyById = {}
+for index, diff in ipairs(Config.Gates.Difficulties) do
+	diff.Index = index
+	Config.Gates.DifficultyById[diff.Id] = diff
+end
+Config.Gates.DefaultDifficulty = "Normal"
+Config.Gates.DiffTexts = {
+	Title = "Сложность",
+	NeedLevel = "Нужен %d уровень",
+	NeedClear = "Пройди «%s» на этих Вратах",
+	Line = "Мобы x%s  •  Опыт x%s  •  Добыча x%s",
+	RankUp = "  •  лут ранга %s",
+	Cleared = "пройдено",
+}
+
+-- Is difficulty `diffId` of `location` open? level = the player's level,
+-- clearedIndex = the highest difficulty index cleared there (0 = none).
+function Config.DifficultyOpen(location, diffId: string, level: number, clearedIndex: number): (boolean, string?)
+	local diff = Config.Gates.DifficultyById[diffId]
+	if not location or not diff then
+		return false, Config.Gates.Texts.Locked
+	end
+	local need = math.max(1, location.Level + diff.LevelAdd)
+	if level < need then
+		return false, Config.Gates.DiffTexts.NeedLevel:format(need)
+	end
+	local req = diff.Requires and Config.Gates.DifficultyById[diff.Requires]
+	if req and (clearedIndex or 0) < req.Index then
+		return false, Config.Gates.DiffTexts.NeedClear:format(req.Name)
+	end
+	return true, nil
+end
+
+-- The loot rank of a run: the location's rank, RankUp steps higher (max S).
+function Config.LootRankFor(rank: string, diff): string
+	local index = math.min(#Config.Gates.Ranks, (Config.GateRankIndex[rank] or 1) + (diff and diff.RankUp or 0))
+	return Config.Gates.Ranks[index]
 end
 
 -- A location map (server LocationGenerator). Sizes in studs.
@@ -1502,11 +1583,30 @@ Config.SkillTrees = {
 		},
 	}),
 }
+-- Store abilities (Config.Products Kind "Ability"): any class, rank 1,
+-- owned in data.Exclusives.Abilities, put on Q / E / R like a tree active.
+Config.ExclusiveAbilities = {
+	{ Id = "X_Meteor", Name = "Метеор", Icon = "burst", Ability = { Kind = "Barrage", Power = { 4.5 }, Radius = 14, Cooldown = { 28 } }, Text = "С неба падает метеор: огромный урон по площади." },
+	{ Id = "X_Chain", Name = "Цепная молния", Icon = "bolt", Ability = { Kind = "Volley", Power = { 2.4 }, Targets = 6, Range = 40, Cooldown = { 16 } }, Text = "Молния бьёт до 6 врагов сразу." },
+	{ Id = "X_Phoenix", Name = "Нано-феникс", Icon = "heart", Ability = { Kind = "Shield", Value = { 0.6 }, Heal = { 0.4 }, Duration = { 5 }, Cooldown = { 40 } }, Text = "Лечит 40% здоровья и снимает 60% урона на 5 с." },
+	{ Id = "X_Titan", Name = "Гнев титана", Icon = "flame", Ability = { Kind = "Rage", Value = { 0.6 }, Duration = { 10 }, Cooldown = { 45 } }, Text = "+60% ко всему урону на 10 секунд." },
+}
+
 Config.SkillById = {}
 for _, nodes in pairs(Config.SkillTrees) do
 	for _, node in ipairs(nodes) do
 		Config.SkillById[node.Id] = node
 	end
+end
+for _, node in ipairs(Config.ExclusiveAbilities) do
+	node.Ability.Name = node.Name
+	node.Class = "Any"
+	node.MaxRank = 1
+	node.Level = 1
+	node.Kind = "Active"
+	node.Active = true
+	node.Exclusive = true
+	Config.SkillById[node.Id] = node
 end
 
 -- The value of a per-rank list at `rank` (lists shorter than the rank

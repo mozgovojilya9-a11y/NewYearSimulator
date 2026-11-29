@@ -46,6 +46,20 @@ local function cleared(data)
 	return (gates and type(gates.Cleared) == "table" and gates.Cleared) or {}
 end
 
+-- [locationId] = highest difficulty index cleared there. A location
+-- cleared before difficulties existed (30.11) counts as Normal.
+local function diffCleared(data)
+	local gates = data and type(data.Gates) == "table" and data.Gates
+	local diff = (gates and type(gates.Diff) == "table" and gates.Diff) or {}
+	local result = table.clone(diff)
+	for locationId in pairs(cleared(data)) do
+		if not result[locationId] then
+			result[locationId] = G.DifficultyById.Normal.Index
+		end
+	end
+	return result
+end
+
 -- Is `rank` open for this player? Returns ok, reason.
 function GateService.RankOpen(player, rank: string): (boolean, string?)
 	local info = G.RankInfo[rank]
@@ -78,10 +92,11 @@ local function publish(player)
 	end
 	player:SetAttribute("GateRanks", HttpService:JSONEncode(ranks))
 	player:SetAttribute("GateBest", HttpService:JSONEncode(cleared(DataService.Get(player))))
+	player:SetAttribute("GateDiff", HttpService:JSONEncode(diffCleared(DataService.Get(player))))
 end
 GateService.Publish = publish
 
-local function check(player, location): (boolean, string?)
+local function check(player, location, diffId: string?): (boolean, string?)
 	if not location or not location.Ready then
 		return false, T.Soon
 	end
@@ -91,15 +106,23 @@ local function check(player, location): (boolean, string?)
 	if DungeonRuns.HasRun(player) then
 		return false, T.Busy
 	end
-	return GateService.RankOpen(player, location.Rank)
+	local ok, reason = GateService.RankOpen(player, location.Rank)
+	if not ok then
+		return false, reason
+	end
+	-- the location's own level and the difficulty's unlock (30.11)
+	local data = DataService.Get(player)
+	return Config.DifficultyOpen(location, diffId or G.DefaultDifficulty, data and data.Level or 1, tonumber(diffCleared(data)[location.Id]) or 0)
 end
 
 -- Sends `players` into `location` (after the group countdown).
 function GateService.Launch(locationId: string, players, opts)
 	local location = Config.LocationById[locationId]
 	local team = {}
+	opts = opts or {}
+	opts.Difficulty = if G.DifficultyById[opts.Difficulty or ""] then opts.Difficulty else G.DefaultDifficulty
 	for _, player in ipairs(players) do
-		local ok, reason = check(player, location)
+		local ok, reason = check(player, location, opts.Difficulty)
 		if ok then
 			table.insert(team, player)
 		else
@@ -135,9 +158,15 @@ function GateService.Launch(locationId: string, players, opts)
 	return true, location.Name
 end
 
+local lastDifficulty = {} -- [player] = difficulty id of the last start
 local function start(player, locationId, opts)
+	opts = opts or {}
 	local location = Config.LocationById[locationId or ""]
-	local ok, reason = check(player, location)
+	if not opts.Red then
+		opts.Difficulty = if G.DifficultyById[opts.Difficulty or ""] then opts.Difficulty else G.DefaultDifficulty
+		lastDifficulty[player] = opts.Difficulty
+	end
+	local ok, reason = check(player, location, opts.Difficulty)
 	if not ok then
 		return false, reason
 	end
@@ -234,12 +263,12 @@ function GateService.Init(hub)
 		publish(player)
 	end
 	local allow = RateLimit.new(0.8)
-	Remotes.Get("Gate").OnServerInvoke = function(player, action, arg)
+	Remotes.Get("Gate").OnServerInvoke = function(player, action, arg, arg2)
 		if not allow(player) or not PlayerState.IsReady(player) then
 			return false, "Подожди секунду"
 		end
 		if action == "Start" then
-			return start(player, arg)
+			return start(player, arg, { Difficulty = if type(arg2) == "string" then arg2 else nil })
 		elseif action == "Again" then
 			local locationId = lastLocation[player]
 			if not locationId then
@@ -248,7 +277,7 @@ function GateService.Init(hub)
 			if DungeonRuns.HasRun(player) then
 				DungeonRuns.EndRun(player, "Won")
 			end
-			return start(player, locationId)
+			return start(player, locationId, { Difficulty = lastDifficulty[player] })
 		elseif action == "Red" then
 			return enterRed(player)
 		end
@@ -275,6 +304,7 @@ function GateService.Init(hub)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastLocation[player] = nil
+		lastDifficulty[player] = nil
 	end)
 	publishRed()
 	task.spawn(function()

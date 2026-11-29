@@ -468,7 +468,7 @@ function ProgressionService.OnKill(player, room: number, isBoss: boolean, positi
 	end
 	local weight = if isBoss then 1 else (info and info.Weight or 1)
 	StreakService.Kill(player, info and info.Enemy, room, position, info and info.Rank) -- Охотничий азарт
-	local credits = earnCredits(player, Config.KillCredits(room, isBoss) * weight * StreakService.Mult(player, "Credits"))
+	local credits = earnCredits(player, Config.KillCredits(room, isBoss) * weight * StreakService.Mult(player, "Credits") * (info and info.Credits or 1))
 	if credits > 0 then
 		Remotes.Get("ClickHit"):FireClient(player, "Credits", credits, position)
 	end
@@ -491,7 +491,7 @@ function ProgressionService.OnKill(player, room: number, isBoss: boolean, positi
 		end
 	end
 	local _ = room
-	addXp(player, data, xp * StreakService.Mult(player, "Xp"))
+	addXp(player, data, xp * StreakService.Mult(player, "Xp") * (info and info.Xp or 1)) -- x the gate difficulty
 end
 
 function ProgressionService.OnRoomCleared(player, room: number)

@@ -259,6 +259,14 @@ function PlayerState.ClassRecord(data, classId: string)
 	return record
 end
 
+-- A store ability (Config.ExclusiveAbilities) bought by the player?
+function PlayerState.OwnsAbility(data, nodeId: string): boolean
+	local node = Config.SkillById[nodeId or ""]
+	local exclusives = data and data.Exclusives
+	local owned = type(exclusives) == "table" and exclusives.Abilities
+	return node ~= nil and node.Exclusive == true and type(owned) == "table" and owned[nodeId] == true
+end
+
 function PlayerState.SpentPoints(record): number
 	local spent = 0
 	for nodeId, rank in pairs(record.Skills) do
@@ -297,13 +305,22 @@ local function publishSkills(player, data)
 		local record = PlayerState.ClassRecord(data, class.Id)
 		state.Classes[class.Id] = { Skills = record.Skills, Loadout = record.Loadout, Resets = record.Resets, Spent = PlayerState.SpentPoints(record) }
 	end
+	local owned = {}
+	if type(data.Exclusives) == "table" and type(data.Exclusives.Abilities) == "table" then
+		for id, has in pairs(data.Exclusives.Abilities) do
+			if has == true and Config.SkillById[id] then
+				table.insert(owned, id)
+			end
+		end
+	end
+	state.Exclusive = owned -- store abilities (any class)
 	player:SetAttribute("SkillState", HttpService:JSONEncode(state))
 	local loadout = {}
 	if classId ~= "" then
 		local record = PlayerState.ClassRecord(data, classId)
 		for _, slot in ipairs(Config.Skills.Slots) do
 			local node = Config.SkillById[record.Loadout[slot] or ""]
-			if node and (record.Skills[node.Id] or 0) > 0 then
+			if node and ((record.Skills[node.Id] or 0) > 0 or PlayerState.OwnsAbility(data, node.Id)) then
 				loadout[slot] = { Id = node.Id, Icon = node.Icon, Name = node.Name }
 			end
 		end
@@ -317,6 +334,14 @@ function PlayerState.Sync(player)
 	local data = DataService.Get(player)
 	if not data then
 		return
+	end
+	-- store exclusives grow with the player (ItemService.MakeStoreItem)
+	if type(data.Items) == "table" then
+		for _, item in pairs(data.Items) do
+			if type(item) == "table" and item.X then
+				item.L = math.clamp(data.Level or 1, 1, Config.Items.MaxLevel)
+			end
+		end
 	end
 	player:SetAttribute("Credits", data.Credits or 0)
 	publishCrystals(player, data)

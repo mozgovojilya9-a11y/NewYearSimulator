@@ -335,6 +335,7 @@ function Window.Tabs(parent, defs, _accent: Color3?, width: number?)
 	end
 	for order, def in ipairs(defs) do
 		local tab = Instance.new("TextButton")
+		tab.Name = def.Id or ("Tab" .. order)
 		tab.LayoutOrder = order
 		-- tabs share the bar evenly (never past the window edge), at most
 		-- `width` px each; a long name shrinks its text to fit

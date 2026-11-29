@@ -51,10 +51,11 @@ LootService.GiveArtifact = nil
 
 -- Rolls a rarity id from the table of a rank / enemy type for the player.
 -- minRarity (optional): nothing below it (clamped to what the table has).
-function LootService.RollRarity(player, rank: string, enemy: string, minRarity: string?): string
+function LootService.RollRarity(player, rank: string, enemy: string, minRarity: string?, luckMult: number?): string
 	local byRank = LOOT.Tables[rank] or LOOT.Tables.E
 	local weights = byRank[enemy] or byRank.Normal
-	local luck = math.clamp(if player then StatService.Get(player).Luck else 1, 1, LOOT.LuckCap)
+	-- luckMult: the gate difficulty (over the cap: it is the reward of a harder run)
+	local luck = math.clamp(if player then StatService.Get(player).Luck else 1, 1, LOOT.LuckCap) * (luckMult or 1)
 	-- the rarities this table allows, lowest first
 	local allowed = {}
 	for _, rarity in ipairs(Config.Rarities) do
@@ -114,9 +115,9 @@ end
 
 -- One gear drop of a tier for the player at `position` (rank: the gate
 -- rank of the run, else the rank of the tier).
-function LootService.DropItem(player, room: number, enemy: string, position: Vector3, minRarity: string?, rank: string?)
+function LootService.DropItem(player, room: number, enemy: string, position: Vector3, minRarity: string?, rank: string?, luckMult: number?)
 	rank = rank or Config.RankForRoom(room)
-	local rarityId = LootService.RollRarity(player, rank, enemy, minRarity)
+	local rarityId = LootService.RollRarity(player, rank, enemy, minRarity, luckMult)
 	local instance = ItemService.Generate(player, itemLevel(room, player), rarityId)
 	return spawnDrop(player, "Item", instance, position)
 end
@@ -126,7 +127,7 @@ end
 function LootService.DropChest(player, room: number, position: Vector3, enemy: string?, opts)
 	opts = opts or {}
 	local rank = opts.Rank or Config.RankForRoom(room)
-	return spawnDrop(player, "Chest", { Rank = rank, Red = opts.Red }, position, { room = room, enemy = enemy or "Boss", rank = rank, extra = opts.Extra or 0, minStep = opts.MinStep or 0 })
+	return spawnDrop(player, "Chest", { Rank = rank, Red = opts.Red }, position, { room = room, enemy = enemy or "Boss", rank = rank, extra = opts.Extra or 0, minStep = opts.MinStep or 0, luck = opts.Luck })
 end
 
 -- info (gate runs): { Rank, Enemy = "Normal" | "Elite" | "Red", Red }.
@@ -140,9 +141,9 @@ function LootService.OnKill(player, room: number, isBoss: boolean, position: Vec
 	local ground = Vector3.new(position.X, DungeonRuns.GroundY(), position.Z)
 	-- spread a little so drops of a group don't sit in one spot
 	ground += Vector3.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5))
-	local chance = ((LOOT.DropChance[enemy] or LOOT.DropChance.Normal) + (StatService.Get(player).DropChance or 0)) * StreakService.Mult(player, "Loot")
+	local chance = ((LOOT.DropChance[enemy] or LOOT.DropChance.Normal) + (StatService.Get(player).DropChance or 0)) * StreakService.Mult(player, "Loot") * (info.Drop or 1)
 	if rng:NextNumber() < chance then
-		LootService.DropItem(player, room, enemy, ground, nil, info.Rank)
+		LootService.DropItem(player, room, enemy, ground, nil, info.Rank, info.Luck)
 	end
 	-- elites and red-gate enemies may drop an artifact too
 	if LootService.RollArtifact and rng:NextNumber() < (LOOT.ArtifactChance[enemy] or 0) then
@@ -175,7 +176,7 @@ local function openChest(player, id, drop)
 						minRarity = if nextRarity then nextRarity.Id else minRarity
 					end
 				end
-				LootService.DropItem(player, room, enemy, position, minRarity, rank)
+				LootService.DropItem(player, room, enemy, position, minRarity, rank, drop.luck)
 			else
 				spawnDrop(player, "Artifact", { Id = artifact }, position)
 			end
@@ -279,11 +280,13 @@ function LootService.Init()
 	DungeonRuns.OnBossDefeated = function(run, position, grade)
 		for i, player in ipairs(DungeonRuns.Members(run)) do
 			local offset = Vector3.new((i - 1) * 6 - (#run.players - 1) * 3, 0, 4)
+			local diff = run.diff
 			LootService.DropChest(player, run.location.BossTier, position + offset, if run.red then "Red" else "Boss", {
-				Rank = run.location.Rank,
-				Extra = grade.Items + (run.contractItems or 0), -- + the contract bonus
-				MinStep = grade.MinStep,
+				Rank = Config.LootRankFor(run.location.Rank, diff),
+				Extra = grade.Items + (run.contractItems or 0) + diff.Extra, -- + the contract bonus + the difficulty
+				MinStep = grade.MinStep + diff.MinStep,
 				Red = run.red,
+				Luck = diff.Luck,
 			})
 		end
 	end
