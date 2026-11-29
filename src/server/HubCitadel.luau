@@ -1005,6 +1005,29 @@ local function displayAvatar(parent, class, cf: CFrame)
 				d.Massless = true
 			end
 		end
+		-- the class weapon (Epic look) in the right hand, like the class
+		-- select previews: the hold pose below raises it
+		local hand = model:FindFirstChild("RightHand")
+		local look = table.clone(Config.Weapons[1])
+		look.Class = class.Id
+		look.Rarity = "Epic"
+		local ok, weapon = pcall(WeaponBuilder.Build, look)
+		if hand and ok and weapon and weapon.PrimaryPart then
+			WeaponBuilder.SetAnchored(weapon, false)
+			weapon:PivotTo(hand.CFrame * (Config.Equipment.GripClass[class.Id] or Config.Equipment.GripR15))
+			for _, d in ipairs(weapon:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Massless = true
+					d.CanCollide = false
+					d.CanQuery = false
+				end
+			end
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = hand
+			weld.Part1 = weapon.PrimaryPart
+			weld.Parent = weapon.PrimaryPart
+			weapon.Parent = model
+		end
 		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
 		-- the idle + the weapon hold pose over it (right arm forward)
 		local hold = Config.Animations.Clips[Config.Animations.Acts.Shared.Hold or ""]
