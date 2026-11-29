@@ -43,7 +43,9 @@ local TITLE_ICONS = {
 local openWindow = nil
 Window.OnChanged = nil -- (window | nil) called when the open window changes (HUD highlights)
 
-local dim = Instance.new("TextButton") -- a button so clicks outside close the window
+-- a button so a click beside the window does not hit the world (no attack);
+-- it does NOT close the window (owner 30.11: only the close cross / hotkey)
+local dim = Instance.new("TextButton")
 dim.Name = "Dim"
 dim.Size = UDim2.fromScale(1.2, 1.2)
 dim.Position = UDim2.fromScale(-0.1, -0.1)
@@ -78,7 +80,6 @@ function Window.CloseAll()
 		changed()
 	end
 end
-dim.Activated:Connect(Window.CloseAll)
 
 -- True while any window is open (world clicks are ignored then).
 function Window.AnyOpen(): boolean
