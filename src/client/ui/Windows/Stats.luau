@@ -73,7 +73,7 @@ local charRows = rows(chars, { "Сила", "Ловкость", "Живучест
 -- right: activity and wallet
 local activity = panel(544, 0, 300, "Активность")
 activity.Size = UDim2.new(1, -544, 0, 300)
-local actRows = rows(activity, { "Время в игре", "Убито роботов", "Побеждено боссов", "Забегов во Врата", "Смертей", "Круток", "Нано-кредиты", "Нано-ядра", "Кристаллы" }, 32)
+local actRows = rows(activity, { "Время в игре", "Убито монстров", "Побеждено боссов", "Забегов во Врата", "Смертей", "Круток", "Нано-кредиты", "Нано-ядра", "Кристаллы" }, 32)
 
 -- bottom: gate records
 local records = panel(0, 0, 0, "Рекорды Врат")

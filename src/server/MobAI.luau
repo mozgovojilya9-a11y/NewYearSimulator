@@ -390,7 +390,16 @@ local function blink(state, model, targetRoot)
 	task.wait(0.35)
 	model:SetAttribute("Telegraph", false)
 	if mobs[model] and model.Parent and targetRoot.Parent then
-		local behind = targetRoot.CFrame * CFrame.new(0, 0, 4)
+		-- behind the target, but never through a wall / into a block
+		local back = (targetRoot.CFrame * CFrame.new(0, 0, 4)).Position - targetRoot.Position
+		local hit = worldRay(state, targetRoot.Position, targetRoot.Position + back.Unit * 6)
+		local reach = if hit then math.max(0, (hit.Position - targetRoot.Position).Magnitude - 2.5) else 4
+		if reach < 2 then
+			back = -back -- a wall right behind: appear in front instead
+			hit = worldRay(state, targetRoot.Position, targetRoot.Position + back.Unit * 6)
+			reach = if hit then math.max(0, (hit.Position - targetRoot.Position).Magnitude - 2.5) else 4
+		end
+		local behind = targetRoot.Position + back.Unit * math.min(4, reach)
 		local spot = Vector3.new(behind.X, from.Y, behind.Z)
 		model:PivotTo(CFrame.lookAt(spot, Vector3.new(targetRoot.Position.X, spot.Y, targetRoot.Position.Z)))
 		AbilityService.Fx("Ring", Vector3.new(spot.X, groundOf(state), spot.Z), 4, color)
@@ -748,12 +757,81 @@ local function wakeGroup(state, model)
 	end
 end
 
+-- Stuck guard: a mob knocked through a wall, under the floor, onto a
+-- block or blinked into one is invisible and the zone never clears.
+-- Once a second: is it standing on the zone floor and free of solid
+-- parts? After Config.Enemies.Stuck.Seconds it is put back on its last
+-- good spot (else next to its target).
+local STUCK = E.Stuck or { Every = 1, Seconds = 1.5, FloorTolerance = 3 }
+
+local function placeIsGood(state, model): boolean
+	local root = state.root
+	local groundY = state.run.groundY
+	if groundY and root.Position.Y < groundY - 1 then
+		return false -- under the floor
+	end
+	if state.isBoss or state.speed <= 0 then
+		return true -- the arena may have steps; turrets sit in walls
+	end
+	local ignore = { model, state.run.fxFolder }
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	params.CollisionGroup = MOB_GROUP -- other mobs do not count
+	if #Workspace:GetPartBoundsInBox(root.CFrame, root.Size * 0.8, params) > 0 then
+		return false -- inside a wall / block
+	end
+	local floor = worldRay(state, root.Position + Vector3.new(0, 1, 0), root.Position - Vector3.new(0, 14, 0))
+	if not floor then
+		return false -- nothing under it: outside the map
+	end
+	return not groundY or math.abs(floor.Position.Y - groundY) <= STUCK.FloorTolerance
+end
+
+local function guardPlace(state, model, clock: number, targetRoot: BasePart?)
+	if clock < (state.nextGuard or 0) then
+		return
+	end
+	state.nextGuard = clock + STUCK.Every
+	if placeIsGood(state, model) then
+		state.badSince = nil
+		state.lastGood = state.root.CFrame
+		return
+	end
+	state.badSince = state.badSince or clock
+	if clock - state.badSince < STUCK.Seconds then
+		return
+	end
+	state.badSince = nil
+	local spot = state.lastGood
+	if not spot and targetRoot then
+		local p = targetRoot.Position + targetRoot.CFrame.LookVector * 6
+		spot = CFrame.lookAt(p, targetRoot.Position)
+	end
+	if not spot then
+		return
+	end
+	state.root.AssemblyLinearVelocity = Vector3.zero
+	state.root.AssemblyAngularVelocity = Vector3.zero
+	model:PivotTo(spot)
+end
+
 local function tick()
 	local clock = os.clock()
 	for model, state in pairs(mobs) do
 		if not model.Parent or state.humanoid.Health <= 0 or model:GetAttribute("Dying") then
 			mobs[model] = nil
 			continue
+		end
+		if not model:GetAttribute("Intro") then
+			local _, guardTarget = target(state)
+			guardPlace(state, model, clock, guardTarget)
 		end
 		if state.busy or model:GetAttribute("Intro") then
 			continue -- attacking, or the boss entrance is still playing

@@ -13,7 +13,7 @@
 	torso through Motor6D.Transform (C0 is never written). The weapon's
 	Trail is on during melee moves.
 
-	Also: the class idle stance (looped) while standing with a weapon, the
+	Also: the weapon hold pose (looped) while a weapon is equipped, the
 	block pose held while "Blocking", and the AnimationTrack guard.
 ]]
 
@@ -183,7 +183,10 @@ local function trackOf(character, name: string?, clip)
 		end
 		track = loaded
 		track.Looped = clip.Loop == true
-		track.Priority = if clip.Loop then Enum.AnimationPriority.Idle elseif clip.Hold then Enum.AnimationPriority.Action3 else Enum.AnimationPriority.Action2
+		track.Priority = if clip.Priority then Enum.AnimationPriority[clip.Priority]
+			elseif clip.Loop then Enum.AnimationPriority.Idle
+			elseif clip.Hold then Enum.AnimationPriority.Action3
+			else Enum.AnimationPriority.Action2
 		s.tracks[name] = track
 	end
 	return track
@@ -340,7 +343,7 @@ local function play(character, act: string)
 		procedural(character, act)
 		return
 	end
-	stopIdle(s)
+	-- the weapon hold pose keeps playing under the attack (lower priority)
 	if s.current and s.current.track ~= track and s.current.track.IsPlaying then
 		s.current.track:Stop(0.06)
 	end
@@ -382,23 +385,24 @@ local function setBlock(character, on: boolean)
 end
 
 ---------------------------------------------------------------------
--- Idle stance with the weapon (looped, Idle priority: walking wins)
+-- The weapon in hand (30.11): the standard Roblox tool pose (right arm
+-- forward, Action priority) all the time while a weapon is equipped,
+-- standing or walking; attacks play over it. The body itself uses
+-- Roblox's own idle / walk (the Animate script).
 ---------------------------------------------------------------------
 
 task.spawn(function()
 	while true do
 		task.wait(0.2)
-		local now = os.clock()
 		for character, s in pairs(chars) do
 			if not character.Parent then
 				chars[character] = nil
 				continue
 			end
 			local humanoid = s.humanoid
-			local standing = humanoid and humanoid.Health > 0 and humanoid.MoveDirection.Magnitude < 0.1
-				and character:FindFirstChild("EquippedWeapon") ~= nil and now >= s.busyUntil
-			local clip, name = clipFor(character, "Idle")
-			if standing and clip then
+			local holding = humanoid and humanoid.Health > 0 and character:FindFirstChild("EquippedWeapon") ~= nil
+			local clip, name = clipFor(character, "Hold")
+			if holding and clip then
 				if not s.idle or s.idle.name ~= name then
 					stopIdle(s)
 					local track = trackOf(character, name, clip)

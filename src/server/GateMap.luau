@@ -674,7 +674,7 @@ local function buildZone(folder, biome, rng: Random, index: number, center: Vect
 	end
 	-- keep both door lanes and the post free
 	local function free(p: Vector3, r: number): boolean
-		for _, d in ipairs({ { entryX, half }, { exitX, -half } }) do
+		for _, d in ipairs({ { entryX or 0, half }, { exitX, -half } }) do -- the start spot stays free too
 			if d[1] and math.abs(p.X - (center.X + d[1])) < C.Width / 2 + r + 2 and math.abs(p.Z - (center.Z + d[2])) < 20 + r then
 				return false
 			end
@@ -891,7 +891,8 @@ function GateMap.Build(location, slot: number)
 	local center = slotOrigin(slot)
 	-- bedrock under the whole run
 	local zones = {}
-	local entryX = 0
+	-- the first room has no door behind the team (it opened onto the void)
+	local entryX: number? = nil
 	local order = table.clone(G.Layouts)
 	for i = #order, 2, -1 do -- shuffle (seeded): a location keeps its look
 		local j = rng:NextInteger(1, i)

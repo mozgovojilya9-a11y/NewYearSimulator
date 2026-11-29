@@ -383,7 +383,7 @@ Config.Gates = {
 	},
 	-- A rank opens at Level once a location of Requires was cleared.
 	RankInfo = {
-		E = { Name = "Ранг E", Level = 1, Text = "Первые разломы: роботы цеха и лаборатории", Short = "Завод и лаборатория" },
+		E = { Name = "Ранг E", Level = 1, Text = "Первые разломы: нежить, орки и ледяные скелеты", Short = "Завод и лаборатория" },
 		D = { Name = "Ранг D", Level = 20, Requires = "E", Text = "Опасные сектора: плавильня, заражение, Нексус", Short = "Плавильня, заражение, Нексус" },
 		C = { Name = "Ранг C", Level = 55, Requires = "D", Text = "Кристальные пещеры и улей биомассы" },
 		B = { Name = "Ранг B", Level = 90, Requires = "C", Text = "Резервное ядро ИИ" },
@@ -884,6 +884,10 @@ Config.Enemies = {
 	-- studs melee mobs spread around the player instead of queueing.
 	-- Ranged mobs side-step Strafe.Distance every Strafe.Every seconds.
 	TurnResponsiveness = 18, -- how fast a standing mob turns to its target (AlignOrientation)
+	-- stuck guard (MobAI): checked Every seconds; a mob inside a wall,
+	-- under the floor or off it (floor further than FloorTolerance from the
+	-- zone floor) for Seconds goes back to its last good spot
+	Stuck = { Every = 1, Seconds = 1.5, FloorTolerance = 3 },
 	Lunge = { Distance = 0, Seconds = 0.12, Knock = 30, KnockElite = 48 }, -- Distance 0: no lunge (it looked like a teleport)
 	Recover = 0.5, -- after a strike the mob stands still this long
 	Surround = { From = 14 },
@@ -1979,9 +1983,9 @@ Config.Progression = {
 	Boost = { Multiplier = 2 }, -- every timed boost (Config.BoostKinds) doubles its stat
 	Quests = { -- 3 per day are picked from this pool
 		Pool = {
-			{ Id = "kill30", Kind = "Kill", Target = 30, Text = "Убей 30 роботов", Credits = 40, Crystals = 3 },
-			{ Id = "kill80", Kind = "Kill", Target = 80, Text = "Убей 80 роботов", Credits = 110, Crystals = 5 },
-			{ Id = "room5", Kind = "Room", Target = 2, Text = "Закрой Врата «Сборочный цех»", Credits = 60, Crystals = 3 },
+			{ Id = "kill30", Kind = "Kill", Target = 30, Text = "Убей 30 монстров", Credits = 40, Crystals = 3 },
+			{ Id = "kill80", Kind = "Kill", Target = 80, Text = "Убей 80 монстров", Credits = 110, Crystals = 5 },
+			{ Id = "room5", Kind = "Room", Target = 2, Text = "Закрой Врата «Заброшенный завод»", Credits = 60, Crystals = 3 },
 			{ Id = "room10", Kind = "Room", Target = 10, Text = "Закрой Врата «Плавильный реактор»", Credits = 180, Crystals = 5 },
 			{ Id = "boss2", Kind = "Boss", Target = 2, Text = "Победи 2 боссов", Credits = 120, Crystals = 4 },
 			{ Id = "runs3", Kind = "Run", Target = 3, Text = "Войди во Врата 3 раза", Credits = 45, Crystals = 3 },
@@ -1991,7 +1995,7 @@ Config.Progression = {
 	-- 3 per week, bigger goals, Кристаллы and x XpMult quest XP
 	Weekly = {
 		Pool = {
-			{ Id = "w_kill500", Kind = "Kill", Target = 500, Text = "Убей 500 роботов", Credits = 600, Crystals = 25, XpMult = 5 },
+			{ Id = "w_kill500", Kind = "Kill", Target = 500, Text = "Убей 500 монстров", Credits = 600, Crystals = 25, XpMult = 5 },
 			{ Id = "w_boss15", Kind = "Boss", Target = 15, Text = "Победи 15 боссов", Credits = 700, Crystals = 30, XpMult = 5 },
 			{ Id = "w_runs20", Kind = "Run", Target = 20, Text = "Пройди Врата 20 раз", Credits = 500, Crystals = 20, XpMult = 4 },
 			{ Id = "w_enhance10", Kind = "Enhance", Target = 10, Text = "Заточи снаряжение 10 раз", Credits = 400, Crystals = 20, XpMult = 3 },
@@ -2091,13 +2095,15 @@ end
 Config.Equipment = {
 	GripR6 = CFrame.new(0, -1, -0.6) * CFrame.Angles(math.rad(-90), 0, 0),
 	GripR15 = CFrame.new(0, -0.3, -0.6) * CFrame.Angles(math.rad(-90), 0, 0),
-	-- 27.11: per class, measured from the class idle stance so the weapon
-	-- looks right in the hand: the gun's barrel straight ahead, the sword up
-	-- and forward, the spear forward (hand-local CFrame of the weapon Handle)
+	-- 30.11: per class, measured in the weapon hold pose (Animations.Clips
+	-- .Hold, the standard Roblox "arm forward" tool pose that plays all the
+	-- time with a weapon): the sword up and a bit forward, the spear
+	-- forward-up, the gun's barrel straight ahead (hand-local CFrame of the
+	-- weapon Handle; Handle +Y = tip, gun +Z = its top)
 	GripClass = {
-		Blade = CFrame.new(0, -0.25, 0, 0.547, -0.369, 0.752, -0.547, -0.836, -0.012, 0.633, -0.405, -0.660),
-		Pulse = CFrame.new(0, -0.25, 0, 0.739, 0.614, 0.276, 0.206, -0.596, 0.776, 0.641, -0.517, -0.568),
-		Gunner = CFrame.new(0, -0.25, 0, 0.402, 0.111, -0.909, -0.455, -0.837, -0.303, -0.794, 0.536, -0.286),
+		Blade = CFrame.new(0, -0.25, 0, 0.997, 0.016, -0.074, 0.073, -0.469, 0.880, -0.021, -0.883, -0.469),
+		Pulse = CFrame.new(0, -0.25, 0, 0.997, 0.051, -0.056, 0.073, -0.849, 0.524, -0.021, -0.527, -0.850),
+		Gunner = CFrame.new(0, -0.25, 0, 0.997, 0.072, -0.023, 0.073, -0.997, 0.032, -0.021, -0.033, -0.999),
 	},
 	-- Клинок's energy shield on the left forearm (rim part; X = disc axis)
 	Shield = { Size = 2.6, Color = Color3.fromRGB(46, 200, 255), Offset = CFrame.new(-0.35, 0, 0) },
@@ -2134,6 +2140,9 @@ Config.Animations = {
 		GunDouble = { Id = "rbxassetid://127333728223574", From = 0, To = 0.7, Hit = 0.27, Seconds = 0.38 },
 		GunCharged = { Id = "rbxassetid://88934243533431", From = 0.2, To = 1.6, Hit = 0.6, Seconds = 0.6 },
 		GunIdle = { Id = "rbxassetid://507766388", Loop = true },
+		-- the weapon in hand (walking too): Roblox's standard tool pose, the
+		-- right arm forward; attacks (Action2+) play over it
+		Hold = { Id = "rbxassetid://507768375", Loop = true, Priority = "Action" },
 		GunVolley = { Id = "rbxassetid://129533674789949", From = 0.5, To = 2.2, Hit = 1.07, Seconds = 0.7 },
 		Throw = { Id = "rbxassetid://118240859467871", From = 1.4, To = 2.7, Hit = 2.23, Seconds = 0.6 },
 		Place = { Id = "rbxassetid://126675350485473", From = 0.3, To = 1.8, Hit = 1.3, Seconds = 0.7 },
@@ -2160,7 +2169,7 @@ Config.Animations = {
 			Shot = "GunCharged", Stun = "GunShot", Volley = "GunVolley", Haste = "PowerUp",
 			Barrage = "Throw", Trap = "Throw", Quake = "Slam", Pull = "Push", Turret = "Place", Shield = "PowerUp", Heal = "PowerUp",
 		},
-		Shared = { Dash = "Dash", Block = "Block", Hurt = "Hurt" },
+		Shared = { Dash = "Dash", Block = "Block", Hurt = "Hurt", Hold = "Hold" },
 	},
 	-- Procedural fallback (no clip / R6): the right shoulder goes
 	-- base -> Wind -> Strike -> base (X = pitch forward, Y = yaw) while the
@@ -2277,10 +2286,10 @@ Config.Assets = {
 		Weapon_Spear_R = { Length = 7.2, GripAt = 0.33, Styled = true },
 		Weapon_Spear_E = { Length = 7.4, GripAt = 0.33, Styled = true },
 		Weapon_Spear_L = { Length = 7.6, GripAt = 0.33, Styled = true },
-		Weapon_Blaster_C = { Gun = true, Flip = true, Length = 2.1, GripAt = 0.3, Styled = true },
-		Weapon_Blaster_R = { Gun = true, Flip = true, Length = 2.4, GripAt = 0.3, Styled = true },
-		Weapon_Blaster_E = { Gun = true, Flip = true, Length = 2.7, GripAt = 0.3, Styled = true },
-		Weapon_Blaster_L = { Gun = true, Flip = true, Length = 3, GripAt = 0.3, Styled = true },
+		Weapon_Blaster_C = { Gun = true, Length = 2.1, GripAt = 0.3, Styled = true },
+		Weapon_Blaster_R = { Gun = true, Length = 2.4, GripAt = 0.3, Styled = true },
+		Weapon_Blaster_E = { Gun = true, Length = 2.7, GripAt = 0.3, Styled = true },
+		Weapon_Blaster_L = { Gun = true, Length = 3, GripAt = 0.3, Styled = true },
 		Weapon_Sword_1 = { Length = 4.6 },
 		Weapon_Sword_2 = { Length = 5 },
 		Weapon_Spear_1 = { Length = 7 },
@@ -2686,7 +2695,7 @@ Config.HubLayout = {
 	},
 	Screens = {
 		{ Title = "ЦИТАДЕЛЬ · СТАТУС", Line = "Энергосеть: норма" },
-		{ Title = "НАНО-ФАБРИКА", Line = "Активность роботов растёт" },
+		{ Title = "НАНО-ФАБРИКА", Line = "Нежить становится сильнее" },
 		{ Title = "ВРАТА", Line = "Канал в подземелье открыт" },
 		{ Title = "КУЗНИЦА", Line = "Заточка до +15" },
 	},
@@ -2751,16 +2760,16 @@ Config.Quests = {
 	Story = {
 		{ Id = "class", Title = "Выбери свой путь", Text = "Выбери класс в Академии классов.", Kind = "Class", Target = 1, Place = "Academy", Xp = 30, Credits = 40,
 			Talk = "Добро пожаловать в Нано-Цитадель! Первым делом выбери свой путь: Клинок, Импульс или Стрелок. Академия — на востоке атриума." },
-		{ Id = "kill", Title = "Первый бой", Text = "Победи 5 роботов во Вратах.", Kind = "Kill", Target = 5, Place = "Gates", Xp = 40, Credits = 60,
-			Talk = "Отлично! Пора в бой. Зал Врат — на севере. Нажми «Играть» и победи пятерых роботов." },
+		{ Id = "kill", Title = "Первый бой", Text = "Победи 5 монстров во Вратах.", Kind = "Kill", Target = 5, Place = "Gates", Xp = 40, Credits = 60,
+			Talk = "Отлично! Пора в бой. Зал Врат — на севере. Нажми «Играть» и победи пятерых монстров." },
 		{ Id = "afk", Title = "Передышка", Text = "Побудь 1 минуту в АФК-зоне (кнопка АФК).", Kind = "Afk", Target = 60, Place = "Supply", Xp = 30, Credits = 40,
 			Talk = "Хороший бой! Когда нужно отойти — жми «АФК»: на парящей платформе награды капают, пока тебя нет. Попробуй минутку." },
 		{ Id = "learn", Title = "Первое очко навыка", Text = "Изучи навык в дереве навыков [K].", Kind = "Learn", Target = 1, Xp = 40, Credits = 60,
 			Talk = "За уровни ты получаешь очки навыков. Открой дерево навыков [K] и изучи первый приём." },
 		{ Id = "stat", Title = "Статус", Text = "Распредели 3 очка характеристик в окне Статус [C].", Kind = "Stat", Target = 3, Xp = 40, Credits = 60,
 			Talk = "Каждый уровень даёт 3 очка характеристик. Открой Статус [C] и вложи их: Сила, Ловкость, Живучесть или Восприятие." },
-		{ Id = "loot", Title = "Добыча", Text = "Подбери 3 предмета с роботов (удерживай E).", Kind = "Loot", Target = 3, Place = "Gates", Xp = 50, Credits = 80,
-			Talk = "Роботы роняют оружие и броню. Луч над предметом показывает редкость. Подходи и удерживай E." },
+		{ Id = "loot", Title = "Добыча", Text = "Подбери 3 предмета с монстров (удерживай E).", Kind = "Loot", Target = 3, Place = "Gates", Xp = 50, Credits = 80,
+			Talk = "Монстры роняют оружие и броню. Луч над предметом показывает редкость. Подходи и удерживай E." },
 		{ Id = "craft", Title = "Первая заточка", Text = "Заточи предмет в Кузнице (Фабрикатор).", Kind = "Enhance", Target = 1, Place = "Forge", Xp = 60, Credits = 150,
 			Talk = "Ненужные предметы разбирай на нано-ядра, а лучшие — затачивай. Кузница — в Фабрикаторе на северо-востоке." },
 		{ Id = "boss", Title = "Первый босс", Text = "Закрой первые Врата ранга E: победи их босса.", Kind = "Boss", Target = 1, Place = "Gates", Xp = 80, Credits = 150, Artifact = "Reactor",

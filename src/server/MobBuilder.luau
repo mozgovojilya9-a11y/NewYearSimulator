@@ -886,6 +886,20 @@ local function fromRig(def, scale: number, origin: CFrame): Model?
 		end
 		return nil
 	end
+	-- 30.11: some generated rigs keep their HumanoidRootPart far away from
+	-- the body (600 studs): the bounding box was huge, the mob got scaled
+	-- down to a speck = an invisible mob nobody could kill. Snap the root
+	-- onto the body through the Root joint first.
+	local lower = model:FindFirstChild("LowerTorso")
+	local rootJoint = lower and lower:FindFirstChild("Root")
+	if rootJoint and rootJoint:IsA("Motor6D") and rootJoint.Part0 == root then
+		root.CFrame = lower.CFrame * rootJoint.C1 * rootJoint.C0:Inverse()
+	elseif rootJoint and rootJoint:IsA("AnimationConstraint") then
+		local a0, a1 = rootJoint.Attachment0, rootJoint.Attachment1
+		if a0 and a1 and a0.Parent == root and a1.Parent == lower then
+			root.CFrame = lower.CFrame * a1.CFrame * a0.CFrame:Inverse()
+		end
+	end
 	robotHead(model, def)
 	tintRig(model, def)
 	-- a gun / blade in the right hand (scaled with the body below)

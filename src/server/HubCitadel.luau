@@ -1006,12 +1006,19 @@ local function displayAvatar(parent, class, cf: CFrame)
 			end
 		end
 		local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
-		local animation = Instance.new("Animation")
-		animation.AnimationId = clip.Id
-		local ok, track = pcall(animator.LoadAnimation, animator, animation)
-		if ok and track then
-			track.Looped = true
-			track:Play(0.2)
+		-- the idle + the weapon hold pose over it (right arm forward)
+		local hold = Config.Animations.Clips[Config.Animations.Acts.Shared.Hold or ""]
+		for _, layer in ipairs({ { clip, Enum.AnimationPriority.Idle }, { hold, Enum.AnimationPriority.Action } }) do
+			if layer[1] and (layer[1].Id or "") ~= "" then
+				local animation = Instance.new("Animation")
+				animation.AnimationId = layer[1].Id
+				local ok, track = pcall(animator.LoadAnimation, animator, animation)
+				if ok and track then
+					track.Looped = true
+					track.Priority = layer[2]
+					track:Play(0.2)
+				end
+			end
 		end
 	end
 	return model

@@ -119,7 +119,7 @@ local function characterModel(classId: string): Model?
 	local hand = model:FindFirstChild("RightHand")
 	if ok and weaponModel and hand and weaponModel.PrimaryPart then
 		WeaponBuilder.SetAnchored(weaponModel, false)
-		weaponModel:PivotTo(hand.CFrame * Config.Equipment.GripR15)
+		weaponModel:PivotTo(hand.CFrame * (Config.Equipment.GripClass[classId] or Config.Equipment.GripR15))
 		for _, part in ipairs(weaponModel:GetDescendants()) do
 			if part:IsA("BasePart") then
 				part.Massless = true
@@ -140,22 +140,31 @@ local function characterModel(classId: string): Model?
 	return model
 end
 
--- The class idle stance, looped (Config.Animations.Acts[class].Idle).
+-- The idle (Config.Animations.Acts[class].Idle) + the weapon hold pose
+-- (Acts.Shared.Hold) over it, both looped.
 local function pose(model: Model, classId: string)
 	local acts = Config.Animations.Acts[classId]
-	local clip = acts and Config.Animations.Clips[acts.Idle or ""]
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and (humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid))
-	if not clip or (clip.Id or "") == "" or not animator then
+	if not animator then
 		return
 	end
-	local animation = Instance.new("Animation")
-	animation.AnimationId = clip.Id
-	local ok, track = pcall(animator.LoadAnimation, animator, animation)
-	if ok and track then
-		track.Looped = true
-		track.Priority = Enum.AnimationPriority.Action
-		track:Play(0.2)
+	local layers = {
+		{ acts and acts.Idle, Enum.AnimationPriority.Idle },
+		{ Config.Animations.Acts.Shared.Hold, Enum.AnimationPriority.Action },
+	}
+	for _, layer in ipairs(layers) do
+		local clip = Config.Animations.Clips[layer[1] or ""]
+		if clip and (clip.Id or "") ~= "" then
+			local animation = Instance.new("Animation")
+			animation.AnimationId = clip.Id
+			local ok, track = pcall(animator.LoadAnimation, animator, animation)
+			if ok and track then
+				track.Looped = true
+				track.Priority = layer[2]
+				track:Play(0.2)
+			end
+		end
 	end
 end
 

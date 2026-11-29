@@ -320,7 +320,7 @@ gridHolder.ZIndex = 32
 gridHolder.Parent = center
 local CELL = 78
 local grid = Window.Grid(gridHolder, UDim2.fromOffset(CELL, CELL), 6)
-local empty = Style.Label(gridHolder, "Пусто. Предметы падают с роботов во Вратах.", 14, C.Muted, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, ZIndex = 33 })
+local empty = Style.Label(gridHolder, "Пусто. Предметы падают с монстров во Вратах.", 14, C.Muted, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, ZIndex = 33 })
 
 local cells = {} -- [uid] = { button, key, ... }
 
