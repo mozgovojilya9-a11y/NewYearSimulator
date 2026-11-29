@@ -73,6 +73,32 @@ local R6 = {
 	RightFoot = { "Right Leg", -0.45, 0.1 },
 }
 
+-- 30.11: generated 3D pieces (GameAssets/Armor, Config.Assets.ArmorModels):
+-- a helmet, a cuirass with pauldrons and a greave per class, steel and
+-- gold. Returns the source MeshPart for a class / slot / rarity, or nil
+-- (then the old procedural pieces are used).
+local function meshSource(class: string, slot: string, rarityIndex: number): MeshPart?
+	local byClass = Config.Assets.ArmorModels and Config.Assets.ArmorModels[class]
+	local list = byClass and byClass[slot]
+	local root = ReplicatedStorage:FindFirstChild("GameAssets")
+	local folder = root and root:FindFirstChild("Armor")
+	if not list or not folder then
+		return nil
+	end
+	for _, entry in ipairs(list) do
+		local from = entry.From and Config.Rarity[entry.From]
+		if not from or rarityIndex >= from.Index then
+			local model = folder:FindFirstChild(entry.Model)
+			local mesh = model and (if model:IsA("MeshPart") then model else model:FindFirstChildWhichIsA("MeshPart", true))
+			if mesh then
+				return mesh
+			end
+		end
+	end
+	return nil
+end
+ArmorBuilder.MeshSource = meshSource
+
 local function refOf(anchor: string): Vector3
 	local short = anchor:gsub("^Left", ""):gsub("^Right", "")
 	return REF[anchor] or REF[short] or Vector3.one
@@ -142,6 +168,41 @@ local function specs(piece, classId: string?)
 	end
 	local V = Vector3.new
 	local sides = { { "Left", -1 }, { "Right", 1 } }
+
+	-- 30.11: a generated 3D piece when there is one: the mesh does the look,
+	-- shells only cover the rest of the body in the same metal
+	local source = meshSource(class, piece.Slot, rank)
+	if source then
+		local fit = Config.Assets.ArmorFit[piece.Slot]
+		local function mesh(anchor, name)
+			add({ Anchor = anchor, Name = name, Shape = "Mesh", Source = source, Scale = fit.Scale, Shift = fit.Shift, Color = P })
+		end
+		local steel = if legendary then Color3.fromRGB(150, 116, 52) else Color3.fromRGB(78, 82, 92)
+		if piece.Slot == "Helmet" then
+			mesh("Head", "MeshHelmet")
+		elseif piece.Slot == "Chest" then
+			-- the torso itself is hidden under the cuirass (EquipmentService):
+			-- a dark filler inside so no gap shows through
+			shell("UpperTorso", "Suit", V(0.88, 0.96, 0.88), UNDER, FABRIC)
+			shell("LowerTorso", "Belt", V(1.08, 1.1, 1.12), steel, METAL)
+			for _, sd in ipairs(sides) do
+				shell(sd[1] .. "UpperArm", "Sleeve", V(1.06, 1.01, 1.06), UNDER, FABRIC)
+				shell(sd[1] .. "LowerArm", "Gauntlet", V(1.14, 1.02, 1.14), steel, METAL)
+				shell(sd[1] .. "Hand", "Glove", V(1.08, 1.12, 1.08), UNDER, FABRIC)
+			end
+			mesh("UpperTorso", "MeshChest")
+			block("UpperTorso", "Reactor", V(0.26, 0.26, 0.1), V(0, 0.1, -1), A, AM, V(0, 0, -0.32), rad(0, 0, 45))
+			if rare then
+				block("LowerTorso", "Buckle", V(0.5, 0.12, 0.08), V(0, 0, -1), A, NEON, V(0, 0, -0.1))
+			end
+		else
+			for _, sd in ipairs(sides) do
+				shell(sd[1] .. "UpperLeg", "Cuisse", V(1.1, 1.01, 1.12), steel, METAL)
+				mesh(sd[1] .. "LowerLeg", "MeshGreave")
+			end
+		end
+		return list
+	end
 
 	if piece.Slot == "Helmet" then
 		if class == "Blade" then
@@ -415,8 +476,56 @@ local function finish(part: BasePart, spec)
 	return part
 end
 
+-- The chest mesh spans the shoulders, not just the torso: the box width
+-- becomes the distance between the upper arms + one arm (blocky avatars
+-- have wide arms that would swallow the pauldrons).
+local function chestBox(body: Model?, size: Vector3): Vector3
+	local left = body and body:FindFirstChild("LeftUpperArm")
+	local right = body and body:FindFirstChild("RightUpperArm")
+	local torso = body and body:FindFirstChild("UpperTorso")
+	if left and right and torso and left:IsA("BasePart") and right:IsA("BasePart") and torso:IsA("BasePart") then
+		local a = torso.CFrame:PointToObjectSpace(left.Position)
+		local b = torso.CFrame:PointToObjectSpace(right.Position)
+		return Vector3.new(math.max(size.X, math.abs(a.X - b.X) + left.Size.X), size.Y, size.Z)
+	end
+	if not body then
+		return Vector3.new(math.max(size.X, 3 + REF.UpperArm.X), size.Y, size.Z)
+	end
+	return size
+end
+
 -- One spec on a body box -> a part (not parented, not welded).
 local function makePart(spec, cf: CFrame, size: Vector3, source: BasePart?)
+	if spec.Shape == "Mesh" then
+		-- fit the mesh to the body part box x Scale; the mesh keeps most of
+		-- its own proportions (each axis within 20% of the mean stretch)
+		local src = spec.Source
+		local archivable = src.Archivable
+		src.Archivable = true
+		local part = src:Clone()
+		src.Archivable = archivable
+		for _, child in ipairs(part:GetChildren()) do
+			if not child:IsA("SurfaceAppearance") then
+				child:Destroy()
+			end
+		end
+		local target = size * spec.Scale
+		local raw = Vector3.new(target.X / src.Size.X, target.Y / src.Size.Y, target.Z / src.Size.Z)
+		local mean = (raw.X + raw.Y + raw.Z) / 3
+		local function axis(v)
+			return math.clamp(v, mean * 0.8, mean * 1.2)
+		end
+		part.Size = src.Size * Vector3.new(axis(raw.X), axis(raw.Y), axis(raw.Z))
+		part.CFrame = cf * CFrame.new(spec.Shift.X * size.X, spec.Shift.Y * size.Y, spec.Shift.Z * size.Z)
+		part.Name = spec.Name
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = true
+		return part
+	end
 	if spec.Shape == "Shell" then
 		local part
 		local mesh = source and source:FindFirstChildOfClass("SpecialMesh")
@@ -496,8 +605,18 @@ local function rarityFx(model: Model, piece)
 	end
 	-- Epic+: a glowing sheen over the main plates
 	if rarity.Index >= Config.Rarity.Epic.Index then
+		local meshMode = false
 		for _, part in ipairs(model:GetChildren()) do
-			if part:IsA("BasePart") and (part.Name == "Plate" or part.Name == "Shell" or part.Name == "Vest" or part.Name == "Gauntlet" or part.Name == "Greave" or part.Name == "Cuisse" or part.Name == "Shin") then
+			if part.Name:sub(1, 4) == "Mesh" then
+				meshMode = true
+			end
+		end
+		for _, part in ipairs(model:GetChildren()) do
+			local isMesh = part.Name:sub(1, 4) == "Mesh"
+			if (meshMode and not isMesh) or (isMesh and rarity.Index >= Config.Rarity.Legendary.Index) then
+				continue -- 3D armor: only the mesh gets the sheen; gold is its own finish
+			end
+			if part:IsA("BasePart") and (isMesh or part.Name == "Plate" or part.Name == "Shell" or part.Name == "Vest" or part.Name == "Gauntlet" or part.Name == "Greave" or part.Name == "Cuisse" or part.Name == "Shin") then
 				local sheen = part:Clone()
 				sheen.Name = "Sheen"
 				sheen:ClearAllChildren()
@@ -506,9 +625,15 @@ local function rarityFx(model: Model, piece)
 				end
 				sheen.Size = part.Size * 1.025
 				sheen.CFrame = part.CFrame
+				if sheen:IsA("MeshPart") then
+					sheen.TextureID = ""
+					for _, look in ipairs(sheen:GetChildren()) do
+						look:Destroy()
+					end
+				end
 				sheen.Material = Enum.Material.Neon
 				sheen.Color = rarity.Color
-				sheen.Transparency = if rarity.Index >= Config.Rarity.Legendary.Index then 0.8 else 0.86
+				sheen.Transparency = if isMesh then 0.93 elseif rarity.Index >= Config.Rarity.Legendary.Index then 0.8 else 0.86
 				sheen.CastShadow = false
 				if not part.Anchored then
 					local weld = Instance.new("WeldConstraint")
@@ -565,6 +690,9 @@ function ArmorBuilder.Attach(character: Model, piece, classId: string?): Model
 	for _, spec in ipairs(specs(piece, classId)) do
 		local body, cf, size, source = bodyBox(character, spec.Anchor)
 		if body then
+			if spec.Name == "MeshChest" then
+				size = chestBox(character, size)
+			end
 			local part = makePart(spec, cf, size, source)
 			part.Anchored = false
 			local weld = Instance.new("WeldConstraint")
@@ -637,6 +765,9 @@ local function standalone(pieces, classId: string?, name: string): Model
 					continue
 				end
 				cf, size = box[1], box[2]
+			end
+			if spec.Name == "MeshChest" then
+				size = chestBox(body, size)
 			end
 			local part = makePart(spec, cf, size, source)
 			part.Anchored = true

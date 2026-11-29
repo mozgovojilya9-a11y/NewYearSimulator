@@ -155,6 +155,29 @@ local function hideUnderArmor(player, character)
 		end
 	end
 	-- classic shirts / pants stay under the armor anyway (the shells cover them)
+	-- 30.11: a closed 3D helmet / cuirass hides the body part under it
+	-- (a blocky head or box torso would poke through the curved mesh)
+	local hide = {
+		Head = character:FindFirstChild("Armor_Helmet") ~= nil and character.Armor_Helmet:FindFirstChild("MeshHelmet") ~= nil,
+		UpperTorso = character:FindFirstChild("Armor_Chest") ~= nil and character.Armor_Chest:FindFirstChild("MeshChest") ~= nil,
+	}
+	for name, covered in pairs(hide) do
+		local part = character:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			for _, item in ipairs({ part, part:FindFirstChildOfClass("Decal") }) do
+				local original = item:GetAttribute("ArmorOrigT")
+				if covered then
+					if original == nil then
+						item:SetAttribute("ArmorOrigT", item.Transparency)
+					end
+					item.Transparency = 1
+				elseif original ~= nil then
+					item.Transparency = original
+					item:SetAttribute("ArmorOrigT", nil)
+				end
+			end
+		end
+	end
 end
 
 local function refreshArmor(player, character)

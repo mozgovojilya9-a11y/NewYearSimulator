@@ -511,7 +511,7 @@ Config.Sections = {
 	Elites = { 0, 0, 1, 1 },
 	-- 23.11: a cleared section leaves a supply cache at its exit: credits
 	-- (x the kill credits of its tier), cores and an item with a chance
-	Cache = { Credits = 12, Cores = 4, ItemChance = 0.6, Text = "Контейнер снабжения: +%s кр., +%d ядер" },
+	Cache = { Credits = 12, Cores = 4, ItemChance = 0.25, Text = "Контейнер снабжения: +%s кр., +%d ядер" },
 	Aggro = 44, -- studs: entering the room wakes its group
 	ClearHeal = 0.5, -- a cleared section heals every member by this share of max HP
 	Spread = 10, -- radius of a group
@@ -547,48 +547,49 @@ Config.Loot = {
 	Lifetime = 90, -- seconds a drop stays on the ground
 	PickupRange = 16, -- server-side distance check
 	PromptDistance = 10,
-	DropChance = { Normal = 0.22, Elite = 0.6, Boss = 1, Red = 0.35 }, -- an item drops at all
+	DropChance = { Normal = 0.12, Elite = 0.45, Boss = 1, Red = 0.25 }, -- an item drops at all
 	BossItems = 3, -- items inside a boss chest
-	BossMinRarity = { E = "Uncommon", D = "Rare", C = "Rare", B = "Epic", A = "Epic", S = "Legendary" }, -- first chest item is at least this
+	BossMinRarity = { E = "Uncommon", D = "Uncommon", C = "Uncommon", B = "Rare", A = "Rare", S = "Epic" }, -- first chest item is at least this
 	ArtifactChance = { Normal = 0, Elite = 0.02, Boss = 0.25, Red = 0.4 }, -- an artifact on top of the gear
 	LuckTop = 2, -- luck multiplies this many highest rarities of the table
-	LuckCap = 4,
+	LuckCap = 2.5,
+	-- 30.11 (owner): rare gear much rarer. Weights per 100 drops.
 	Tables = {
 		E = {
-			Normal = { Common = 78, Uncommon = 20, Rare = 2 },
-			Elite = { Common = 55, Uncommon = 37, Rare = 8 },
-			Boss = { Common = 20, Uncommon = 55, Rare = 25 },
-			Red = { Uncommon = 60, Rare = 40 },
+			Normal = { Common = 90, Uncommon = 9.6, Rare = 0.4 },
+			Elite = { Common = 75, Uncommon = 23.5, Rare = 1.5 },
+			Boss = { Common = 45, Uncommon = 50, Rare = 5 },
+			Red = { Common = 30, Uncommon = 62, Rare = 8 },
 		},
 		D = {
-			Normal = { Common = 62, Uncommon = 30, Rare = 7.5, Epic = 0.5 },
-			Elite = { Common = 40, Uncommon = 42, Rare = 16, Epic = 2 },
-			Boss = { Uncommon = 50, Rare = 42, Epic = 8 },
-			Red = { Uncommon = 35, Rare = 50, Epic = 15 },
+			Normal = { Common = 82, Uncommon = 16.6, Rare = 1.35, Epic = 0.05 },
+			Elite = { Common = 64, Uncommon = 31, Rare = 4.7, Epic = 0.3 },
+			Boss = { Common = 20, Uncommon = 64, Rare = 14.5, Epic = 1.5 },
+			Red = { Uncommon = 72, Rare = 24, Epic = 4 },
 		},
 		C = {
-			Normal = { Common = 50, Uncommon = 35, Rare = 13, Epic = 2 },
-			Elite = { Common = 28, Uncommon = 42, Rare = 24, Epic = 6 },
-			Boss = { Uncommon = 30, Rare = 50, Epic = 19, Legendary = 1 },
-			Red = { Rare = 60, Epic = 36, Legendary = 4 },
+			Normal = { Common = 74, Uncommon = 22.8, Rare = 3, Epic = 0.2 },
+			Elite = { Common = 52, Uncommon = 38, Rare = 9, Epic = 1 },
+			Boss = { Uncommon = 66, Rare = 28.5, Epic = 5.4, Legendary = 0.1 },
+			Red = { Uncommon = 40, Rare = 48, Epic = 11.5, Legendary = 0.5 },
 		},
 		B = {
-			Normal = { Common = 38, Uncommon = 38, Rare = 19, Epic = 4.7, Legendary = 0.3 },
-			Elite = { Common = 18, Uncommon = 40, Rare = 30, Epic = 11, Legendary = 1 },
-			Boss = { Rare = 55, Epic = 38, Legendary = 7 },
-			Red = { Rare = 35, Epic = 50, Legendary = 14, Mythic = 1 },
+			Normal = { Common = 64, Uncommon = 29, Rare = 6, Epic = 0.98, Legendary = 0.02 },
+			Elite = { Common = 40, Uncommon = 44, Rare = 13, Epic = 2.9, Legendary = 0.1 },
+			Boss = { Uncommon = 45, Rare = 42, Epic = 12, Legendary = 1 },
+			Red = { Rare = 66, Epic = 30, Legendary = 3.9, Mythic = 0.1 },
 		},
 		A = {
-			Normal = { Common = 28, Uncommon = 38, Rare = 25, Epic = 8, Legendary = 0.95, Mythic = 0.05 },
-			Elite = { Uncommon = 40, Rare = 38, Epic = 18, Legendary = 3.7, Mythic = 0.3 },
-			Boss = { Rare = 35, Epic = 48, Legendary = 15, Mythic = 2 },
-			Red = { Epic = 62, Legendary = 30, Mythic = 7.5, Secret = 0.5 },
+			Normal = { Common = 52, Uncommon = 34, Rare = 11, Epic = 2.9, Legendary = 0.1 },
+			Elite = { Common = 28, Uncommon = 44, Rare = 21, Epic = 6.6, Legendary = 0.38, Mythic = 0.02 },
+			Boss = { Rare = 62, Epic = 32, Legendary = 5.7, Mythic = 0.3 },
+			Red = { Rare = 45, Epic = 44, Legendary = 10, Mythic = 1 },
 		},
 		S = {
-			Normal = { Common = 18, Uncommon = 36, Rare = 30, Epic = 13, Legendary = 2.8, Mythic = 0.19, Secret = 0.01 },
-			Elite = { Uncommon = 28, Rare = 40, Epic = 24, Legendary = 7, Mythic = 0.9, Secret = 0.1 },
-			Boss = { Epic = 55, Legendary = 34, Mythic = 10, Secret = 1 },
-			Red = { Epic = 35, Legendary = 45, Mythic = 17, Secret = 3 },
+			Normal = { Common = 40, Uncommon = 38, Rare = 17, Epic = 4.6, Legendary = 0.38, Mythic = 0.02 },
+			Elite = { Uncommon = 50, Rare = 34, Epic = 14, Legendary = 1.8, Mythic = 0.19, Secret = 0.01 },
+			Boss = { Rare = 40, Epic = 45, Legendary = 13, Mythic = 1.9, Secret = 0.1 },
+			Red = { Epic = 62, Legendary = 31, Mythic = 6.5, Secret = 0.5 },
 		},
 	},
 	EnemyNames = { Normal = "Обычный", Elite = "Элита", Boss = "Босс", Red = "Красные Врата" },
@@ -1053,7 +1054,7 @@ Config.AFK = {
 	CreditsTicks = 0.6, -- x KillCredits(record tier) per tick
 	CrystalChance = 0.02, -- per tick
 	ItemChance = 0.04, -- per tick
-	Items = { Common = 70, Uncommon = 25, Rare = 5 }, -- weights; nothing higher
+	Items = { Common = 86, Uncommon = 13, Rare = 1 }, -- weights; nothing higher
 	HourLimit = 180, -- rewarded ticks per hour (30 minutes of full rewards)
 	MinCredits = 1, -- per tick after the limit
 	Origin = Vector3.new(135, 0, 92), -- the small island south-east of the hub (sheet 01), linked by a light bridge
@@ -1566,10 +1567,7 @@ function Config.ExpectedDamage(level: number): number
 		local str = 1 + 0.01 * Config.Attributes.PointsPerLevel * (l - 1) * 0.4
 		return weapon * enhance * str * Config.LevelMult(l)
 	end
-	if level < 5 then
-		return 1 + (at(5) - 1) * (level - 1) / 4 -- a fresh player with the Stick
-	end
-	return at(level)
+	return at(math.max(1, level))
 end
 
 function Config.ExpectedHealth(level: number): number
@@ -1586,8 +1584,11 @@ end
 Config.Difficulty = {
 	LevelPerSection = 2,
 	BossLevels = 4, -- the boss is this many levels above the location
-	HitsToKill = 3, -- a regular enemy at the right level
-	BossHits = 40,
+	HitsToKill = 6, -- a regular enemy at the right level
+	BossHits = 70,
+	-- a floor: the enemy takes at least this many normal hits of the
+	-- strongest party member, even when the player outlevels the location
+	MinHits = { Default = 4, Swarm = 3, Bomber = 2, Elite = 10, Boss = 45 },
 	HitShare = 0.04, -- one hit of a regular enemy = this share of the player's HP (after defense)
 	BossHitMult = 1.6,
 }
@@ -2012,7 +2013,7 @@ Config.Progression = {
 		-- gives XpToNext / (that time x KillsPerMinute), so the pace holds no
 		-- matter which location is farmed (far too easy ones give less).
 		MaxLevel = 160,
-		KillsPerMinute = 5.5,
+		KillsPerMinute = 3.5, -- 30.11: enemies take ~2x more hits
 		Fast = 0.3, FastSlope = 86, SlowFrom = 120, SlowBase = 1.7, SlowGrowth = 1.07,
 		BossKills = 8, -- a boss = this many kills
 		QuestKills = 12, -- a quest reward = this many kills (x the quest's XpMult)
@@ -2233,6 +2234,33 @@ Config.Assets = {
 		Blade = { { Model = "Weapon_Sword_C", UpTo = "Uncommon" }, { Model = "Weapon_Sword_R", UpTo = "Rare" }, { Model = "Weapon_Sword_E", UpTo = "Epic" }, { Model = "Weapon_Sword_L" }, { Model = "Weapon_Sword_1", UpTo = "Uncommon" }, { Model = "Weapon_Sword_2" } },
 		Pulse = { { Model = "Weapon_Spear_C", UpTo = "Uncommon" }, { Model = "Weapon_Spear_R", UpTo = "Rare" }, { Model = "Weapon_Spear_E", UpTo = "Epic" }, { Model = "Weapon_Spear_L" }, { Model = "Weapon_Spear_1", UpTo = "Uncommon" }, { Model = "Weapon_Spear_2" } },
 		Gunner = { { Model = "Weapon_Blaster_C", UpTo = "Uncommon" }, { Model = "Weapon_Blaster_R", UpTo = "Rare" }, { Model = "Weapon_Blaster_E", UpTo = "Epic" }, { Model = "Weapon_Blaster_L" }, { Model = "Weapon_Blaster_1", UpTo = "Uncommon" }, { Model = "Weapon_Blaster_2", UpTo = "Epic" }, { Model = "Weapon_Blaster_3" } },
+	},
+	-- 30.11: armor pieces as generated 3D models (GameAssets/Armor):
+	-- [class][slot] = the first entry whose From rarity the item reaches.
+	-- A missing model falls back to the procedural pieces (ArmorBuilder).
+	ArmorModels = {
+		Blade = {
+			Helmet = { { Model = "Armor_Blade_Helmet_L", From = "Legendary" }, { Model = "Armor_Blade_Helmet_C" } },
+			Chest = { { Model = "Armor_Blade_Chest_L", From = "Legendary" }, { Model = "Armor_Blade_Chest_C" } },
+			Legs = { { Model = "Armor_Blade_Legs_L", From = "Legendary" }, { Model = "Armor_Blade_Legs_C" } },
+		},
+		Pulse = {
+			Helmet = { { Model = "Armor_Pulse_Helmet_L", From = "Legendary" }, { Model = "Armor_Pulse_Helmet_C" } },
+			Chest = { { Model = "Armor_Pulse_Chest_L", From = "Legendary" }, { Model = "Armor_Pulse_Chest_C" } },
+			Legs = { { Model = "Armor_Pulse_Legs_L", From = "Legendary" }, { Model = "Armor_Pulse_Legs_C" } },
+		},
+		Gunner = {
+			Helmet = { { Model = "Armor_Gunner_Helmet_L", From = "Legendary" }, { Model = "Armor_Gunner_Helmet_C" } },
+			Chest = { { Model = "Armor_Gunner_Chest_L", From = "Legendary" }, { Model = "Armor_Gunner_Chest_C" } },
+			Legs = { { Model = "Armor_Gunner_Legs_L", From = "Legendary" }, { Model = "Armor_Gunner_Legs_C" } },
+		},
+	},
+	-- how a piece sits: Scale = size as a multiple of its body part (Head,
+	-- UpperTorso, LowerLeg), Shift = offset as a share of that part's size
+	ArmorFit = {
+		Helmet = { Scale = Vector3.new(1.4, 1.42, 1.45), Shift = Vector3.new(0, 0.12, 0.02) },
+		Chest = { Scale = Vector3.new(1.08, 1.05, 1.55), Shift = Vector3.new(0, -0.04, 0) }, -- X: of the shoulder span
+		Legs = { Scale = Vector3.new(1.3, 1.3, 1.45), Shift = Vector3.new(0, -0.14, -0.04) },
 	},
 	-- How a weapon model is held: Length in studs; GripAt = where the hand
 	-- is, 0 = rear end .. 1 = tip (default: the Tool's Handle, else 0.12);

@@ -338,6 +338,19 @@ local function spawnMob(run, defId: string, position: Vector3, opts)
 		health *= E.Elite.Health
 		damage *= E.Elite.Damage
 	end
+	-- 30.11: never a one-hit kill. However strong the party is, an enemy
+	-- takes at least MinHits of the strongest member's normal hits
+	-- (Config.Difficulty.MinHits by kind), x the team health scale.
+	local strongest = 0
+	for _, player in ipairs(members(run)) do
+		local stats = StatService.Get(player)
+		if stats and stats.Damage then
+			strongest = math.max(strongest, stats.Damage)
+		end
+	end
+	local minHits = D.MinHits
+	local kind = if isBoss then "Boss" elseif elite then "Elite" else (def.Role or "Melee")
+	health = math.max(health, strongest * (minHits[kind] or minHits.Default) * healthScale)
 	if run.red then
 		health *= Config.RedGate.Health
 		damage *= Config.RedGate.Damage
